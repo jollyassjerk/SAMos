@@ -1,0 +1,17 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 28,
+  "modules-left": ["custom/os", "sway/workspaces"],
+  "modules-center": ["clock"],
+  "modules-right": ["network", "pulseaudio", "cpu", "memory"],
+  "custom/os": {
+    "format": " [ftsnOS] ",
+    "on-click": "~/.local/bin/ftsn-menu"
+  },
+  "clock": { "format": "{:%a %b %d  %H:%M}" },
+  "network": { "format-wifi": "NET: {essid}", "format-ethernet": "ETH: UP", "format-disconnected": "OFFLINE" },
+  "pulseaudio": { "format": "VOL: {volume}%" },
+  "cpu": { "format": "CPU: {usage}%" },
+  "memory": { "format": "RAM: {used:0.1f}G" }
+}

@@ -1,0 +1,22 @@
+* {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  border-radius: 0;
+}
+window#waybar {
+  background: rgba(9, 11, 16, 0.88);
+  border-bottom: 1px solid #33ff33;
+  color: #33ff33;
+}
+#workspaces button {
+  padding: 0 8px;
+  color: #8b949e;
+}
+#workspaces button.focused {
+  background: #33ff33;
+  color: #090b10;
+  font-weight: bold;
+}
+#clock, #network, #pulseaudio, #cpu, #memory {
+  padding: 0 10px;
+}

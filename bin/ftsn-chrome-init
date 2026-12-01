@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "=== ftsnOS Chrome Profile Bootstrapper ==="
+echo "Enter comma-separated profile names (e.g. Personal,Work,Dev):"
+read -rp "> " INPUT
+
+IFS=',' read -ra PROFILES <<< "$INPUT"
+mkdir -p ~/.local/share/applications
+
+IDX=1
+for RAW_NAME in "${PROFILES[@]}"; do
+    NAME=$(echo "$RAW_NAME" | xargs)
+    [[ -z "$NAME" ]] && continue
+    DIR="Profile $IDX"
+    [[ $IDX -eq 1 ]] && DIR="Default"
+
+    cat <<EOF > ~/.local/share/applications/chrome-${NAME,,}.desktop
+[Desktop Entry]
+Name=Chrome ($NAME)
+Exec=google-chrome-stable --profile-directory="$DIR" %U
+Terminal=false
+Icon=google-chrome
+Type=Application
+Categories=Network;WebBrowser;
+EOF
+
+    echo "[+] Created launcher: Chrome ($NAME) -> $DIR"
+    google-chrome-stable --profile-directory="$DIR" --no-first-run >/dev/null 2>&1 &
+    ((IDX++))
+    sleep 1
+done
+
+update-desktop-database ~/.local/share/applications || true
+echo "[+] All profiles launched! Sign into each window, then close them when ready."
+read -rp "Press Enter to exit..."

@@ -1,0 +1,23 @@
+[window]
+opacity = 0.86
+padding = { x = 12, y = 10 }
+decorations = "none"
+
+[font]
+normal = { family = "JetBrainsMono Nerd Font", style = "Regular" }
+bold = { family = "JetBrainsMono Nerd Font", style = "Bold" }
+size = 11.5
+
+[colors.primary]
+background = "#090b10"
+foreground = "#d8dee9"
+
+[colors.normal]
+black   = "#161b22"
+red     = "#ff5555"
+green   = "#33ff33"
+yellow  = "#f1fa8c"
+blue    = "#61afef"
+magenta = "#bd93f9"
+cyan    = "#8be9fd"
+white   = "#f8f8f2"
