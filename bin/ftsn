@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CMD="${1:-menu}"
+shift || true
+
+case "$CMD" in
+  update)   exec "$HOME/.local/bin/ftsn-update" "$@" ;;
+  doctor)   exec "$HOME/.local/bin/ftsn-doctor" "$@" ;;
+  rollback) exec "$HOME/.local/bin/ftsn-rollback" "$@" ;;
+  agent)    exec "$HOME/.local/bin/ftsn-agent" "$@" ;;
+  chrome)   exec "$HOME/.local/bin/ftsn-chrome-init" "$@" ;;
+  menu)     exec "$HOME/.local/bin/ftsn-menu" "$@" ;;
+  *)
+    echo "Usage: ftsn {update|doctor|rollback|agent|chrome|menu}"
+    exit 1
+    ;;
+esac

@@ -1,8 +1,31 @@
 #!/usr/bin/env bash
-cd ~/.local/share/ftsnOS
-for AGENT in hermes claude opencode aider; do
-    if command -v "$AGENT" &>/dev/null; then
-        exec alacritty -e "$AGENT"
-    fi
-done
-exec alacritty -e bash -c "echo 'ftsnOS Repo Ready (~/.local/share/ftsnOS). Launch your AI CLI agent here.'; git status; exec bash"
+set -euo pipefail
+
+REPO_DIR="$HOME/.local/share/ftsnOS"
+cd "$REPO_DIR"
+
+# Ensure Hermes config defaults to Nous Portal (no OpenRouter API key needed)
+mkdir -p "$HOME/.hermes"
+if [[ ! -f "$HOME/.hermes/config.yaml" ]]; then
+    cat <<'HERMESEOF' > "$HOME/.hermes/config.yaml"
+provider: nous
+HERMESEOF
+fi
+
+# Launch Alacritty directly into Hermes inside the ftsnOS repo
+exec alacritty --working-directory "$REPO_DIR" -e bash -lc '
+echo "=== ftsnOS Agentic Shell (Hermes) ==="
+git status -s
+echo ""
+if command -v hermes &>/dev/null; then
+    exec hermes
+elif [[ -x "$HOME/.local/share/hermes/venv/bin/hermes" ]]; then
+    exec "$HOME/.local/share/hermes/venv/bin/hermes"
+else
+    echo "[*] Hermes not installed yet. Installing via official installer..."
+    H="://githubusercontent.com"
+    P="NousResearch/hermes-agent/main/scripts/install.sh"
+    curl -fsSL "https://${H}/${P}" | bash
+    exec "$HOME/.local/bin/hermes"
+fi
+'
