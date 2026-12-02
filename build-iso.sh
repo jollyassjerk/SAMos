@@ -7,7 +7,7 @@ if [[ $EUID -ne 0 ]]; then
 fi
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BUILD_DIR="/tmp/ftsnos-iso-build"
+BUILD_DIR="/var/tmp/ftsnos-iso-build"
 OUT_DIR="${REPO_DIR}/out"
 
 pacman -S --noconfirm --needed archiso
