@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-choice=$(printf "󰚩  Agentic OS Shell (Super+A)\n󰊯  Setup Chrome Profiles\n󰒓  System Health (ftsn-doctor)\n󰕍  Btrfs Snapshot / Rollback\n󰚰  Update ftsnOS (Git Pull & Sync)\n󰐪  Printer Setup (CUPS)\n󰖩  Network Manager\n󰐥  Power Menu" | fuzzel --dmenu -p "ftsnOS > ")
+choice=$(printf "󰊯  Setup Chrome Profiles\n󰒓  Agent Shell (Edit ftsnOS)\n󰚰  Update ftsnOS (Git Sync)\n🩺  System Doctor (Health Check)\n󰕌  Btrfs Rollback Manager\n󰐪  Printer Setup (CUPS)\n󰖩  Network Manager\n󰐥  Power Menu" | fuzzel --dmenu -p "ftsnOS > ")
 
 case "$choice" in
-  *"Agentic OS"*)      alacritty -e ~/.local/bin/ftsn-agent ;;
   *"Chrome Profiles"*) alacritty -e ~/.local/bin/ftsn-chrome-init ;;
-  *"System Health"*)   alacritty -e bash -c "~/.local/bin/ftsn-doctor; read -rp 'Press Enter...'" ;;
-  *"Snapshot"*)        alacritty -e ~/.local/bin/ftsn-rollback ;;
+  *"Agent Shell"*)     ~/.local/bin/ftsn-agent ;;
   *"Update ftsnOS"*)   alacritty -e ~/.local/bin/ftsn-update ;;
+  *"System Doctor"*)   alacritty -e bash -c "~/.local/bin/ftsn-doctor; read -rp 'Press Enter to close...'" ;;
+  *"Rollback"*)        alacritty -e ~/.local/bin/ftsn-rollback ;;
   *"Printer Setup"*)   system-config-printer ;;
   *"Network"*)         alacritty -e nmtui ;;
-  *"Power Menu"*)      printf "Lock\nSuspend\nReboot\nShutdown" | fuzzel --dmenu | xargs -r -I{} systemctl $(echo {} | tr '[:upper:]' '[:lower:]') ;;
+  *"Power Menu"*)
+    pchoice=$(printf "Lock\nSuspend\nReboot\nShutdown" | fuzzel --dmenu -p "Power > ")
+    case "$pchoice" in
+      Lock)     swaylock -f -c 090b10 --ring-color 33ff33 --key-hl-color f1fa8c --inside-color 090b10 --text-color 33ff33 ;;
+      Suspend)  systemctl suspend ;;
+      Reboot)   systemctl reboot ;;
+      Shutdown) systemctl poweroff ;;
+    esac
+    ;;
 esac

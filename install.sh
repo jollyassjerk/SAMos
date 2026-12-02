@@ -9,7 +9,7 @@ echo "  / _| |_ ___ _ __     / _ \/ ___| "
 echo " | |_| __/ __| '_ \   | | | \___ \ "
 echo " |  _| |_\__ \ | | |  | |_| |___) |"
 echo " |_|  \__|___/_| |_|   \___/|____/ "
-echo "        LIVE USB BOOTSTRAPPER      "
+echo "      v1.2 LIVE USB BOOTSTRAPPER   "
 echo "=========================================="
 
 if [[ $EUID -ne 0 ]]; then
@@ -93,6 +93,6 @@ arch-chroot /mnt /root/ftsnOS/configure.sh
 
 rm -f /mnt/root/install_vars.env
 umount -R /mnt
-echo "[+] ftsnOS installation complete! Rebooting in 5 seconds..."
+echo "[+] ftsnOS v1.2 installation complete! Rebooting in 5 seconds..."
 sleep 5
 reboot

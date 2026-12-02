@@ -6,6 +6,9 @@ set $menu fuzzel
 output * bg ~/.local/share/ftsnOS/assets/wallpaper.png fill
 seat seat0 xcursor_theme Adwaita 32
 
+# Keep floating menus open when moving mouse
+focus_follows_mouse no
+
 # Window borders (90s phosphor green active border)
 default_border pixel 2
 default_floating_border pixel 2
@@ -14,15 +17,17 @@ gaps outer 4
 client.focused          #33ff33 #0d1117 #ffffff #33ff33 #33ff33
 client.unfocused        #22272e #0d1117 #8b949e #22272e #22272e
 
-# Autostart background daemons
+# Autostart background daemons & keyring
 exec mako
 exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+exec gnome-keyring-daemon --start --components=secrets
 
 # Omarchy-style Core Shortcuts
 bindsym $mod+Return exec $term
 bindsym $mod+Space exec $menu
 bindsym $mod+Alt+Space exec ~/.local/bin/ftsn-menu
-bindsym $mod+a exec $term -e ~/.local/bin/ftsn-agent
+bindsym $mod+a exec ~/.local/bin/ftsn-agent
+bindsym $mod+Escape exec swaylock -f -c 090b10 --ring-color 33ff33 --key-hl-color f1fa8c --inside-color 090b10 --text-color 33ff33
 bindsym $mod+w kill
 bindsym $mod+f fullscreen toggle
 bindsym $mod+Shift+Space floating toggle
@@ -32,6 +37,13 @@ bindsym $mod+Shift+r reload
 bindsym $mod+b exec google-chrome-stable
 bindsym $mod+e exec kate
 bindsym $mod+n exec obsidian
+
+# Hardware Media & Brightness Keys
+bindsym XF86AudioRaiseVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+
+bindsym XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+bindsym XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+bindsym XF86MonBrightnessUp exec brightnessctl set +5%
+bindsym XF86MonBrightnessDown exec brightnessctl set 5%-
 
 # Vim-style & Arrow Focus
 bindsym $mod+h focus left

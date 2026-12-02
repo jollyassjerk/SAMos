@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
 cd ~/.local/share/ftsnOS
-echo -e "\e[1;32m[ftsnOS Agentic Workspace]\e[0m"
-echo "Repo: ~/.local/share/ftsnOS | Run 'ftsn-update' after edits to apply & reload Sway."
-git status -s
-echo ""
 for AGENT in hermes claude opencode aider; do
     if command -v "$AGENT" &>/dev/null; then
-        echo "[*] Launching $AGENT..."
-        exec "$AGENT"
+        exec alacritty -e "$AGENT"
     fi
 done
-exec bash
+exec alacritty -e bash -c "echo 'ftsnOS Repo Ready (~/.local/share/ftsnOS). Launch your AI CLI agent here.'; git status; exec bash"

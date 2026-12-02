@@ -2,11 +2,10 @@
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
     "type": "small",
-    "color": { "1": "green", "2": "bright_green" }
+    "color": { "1": "green", "2": "light_green" }
   },
   "display": {
-    "color": "green",
-    "separator": " -> "
+    "color": { "keys": "light_green", "title": "green" }
   },
   "modules": [
     "title",
@@ -15,12 +14,10 @@
     "kernel",
     "uptime",
     "packages",
-    "shell",
     "wm",
     "terminal",
     "cpu",
     "memory",
-    "disk",
-    "localip"
+    "disk"
   ]
 }

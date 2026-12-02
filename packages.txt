@@ -3,11 +3,13 @@ base-devel
 linux
 linux-firmware
 networkmanager
+openssh
 btrfs-progs
 snapper
 snap-pac
 grub
 grub-btrfs
+inotify-tools
 efibootmgr
 ufw
 zram-generator
@@ -19,6 +21,9 @@ pipewire
 pipewire-pulse
 pipewire-alsa
 wireplumber
+brightnessctl
+gnome-keyring
+libsecret
 ly
 sway
 swaybg
@@ -49,10 +54,10 @@ nss-mdns
 avahi
 btop
 fastfetch
-jq
+eza
+bat
 fzf
 ripgrep
 fd
-bat
-eza
+jq
 tmux

@@ -1,15 +1,22 @@
-# ftsnOS v1.1 (Bebop)
+# ftsnOS 1.2 (Bebop)
 
-A super-fast, retro 90s hacker-inspired Arch Linux personal OS modeled after the Omarchy workflow—engineered to fly on both modern and older hardware.
+A fast, minimal, retro 90s hacker-inspired Arch Linux desktop environment built on **Sway + Waybar + fuzzel + ly**, hardened with **Btrfs Snapper automatic rollbacks**, **UFW**, **DNS-over-TLS**, and **MAC address randomization**.
 
-## What's Inside
-- **System-Level Branding:** Custom `/etc/os-release` (`ftsnOS 1.1 (Bebop)`), green/black `GRUB_DISTRIBUTOR="ftsnOS"`, custom `/etc/issue` TTY hacker banner, `fastfetch` terminal dashboard, and native `ftsnos-core` Arch `PKGBUILD`.
-- **File Protection & Rollbacks:** Btrfs subvolumes (`@`, `@home`, `@snapshots`) with `snapper` automatic snapshots, `grub-btrfs` recovery boot entries, and `ftsn-rollback`.
-- **Hardened Networking:** `ufw` firewall, `systemd-resolved` DNS-over-TLS (`Cloudflare` + `Quad9`), and NetworkManager Wi-Fi/Ethernet MAC address randomization.
-- **Signature CLI & Agentic Suite:**
-  - `ftsn-menu` (`Super + Alt + Space`): Quick command palette
-  - `ftsn-agent` (`Super + A`): Instant AI coding agent workspace inside `~/.local/share/ftsnOS`
-  - `ftsn-doctor` (alias `sys`): Color-coded security, snapshot, zram, and service health check
-  - `ftsn-rollback` (alias `rollback`): Interactive Btrfs snapshot creator & system rollback
-  - `ftsn-chrome-init`: Interactive Chrome profile launcher generator
-  - `ftsn-update`: Git pull, package sync, and live Sway reload
+## Quick Install (From Any Live USB)
+```bash
+curl -fsSL https://raw.githubusercontent.com/jollyassjerk/ftsnOS/main/install.sh | bash
+```
+
+## Keybindings
+- `Super + Return` — Open translucent Alacritty terminal
+- `Super + Space` — App launcher (`fuzzel`)
+- `Super + Alt + Space` — `ftsnOS` Quick-Command Menu (`ftsn-menu`)
+- `Super + A` — Launch AI coding agent in `ftsnOS` repo (`ftsn-agent`)
+- `Super + Escape` — Lock screen (`swaylock`)
+- `Super + B` — Google Chrome
+- `Super + E` — Kate text editor
+- `Super + N` — Obsidian
+- `Super + W` — Close window
+- `Super + F` — Toggle fullscreen
+- `Super + 1..9` — Switch workspaces
+- `Super + Shift + 1..9` — Move window to workspace

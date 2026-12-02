@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd ~/.local/share/ftsnOS
-git pull --rebase
+git fetch origin
+git reset --hard origin/main
 sudo pacman -S --noconfirm --needed - < packages.txt
 yay -S --noconfirm --needed - < aur.txt
 cp -r bin/* ~/.local/bin/
 chmod +x ~/.local/bin/*
 cp -r config/* ~/.config/
-swaymsg reload || true
+
+SOCK=$(ls /run/user/$(id -u)/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
+if [[ -n "$SOCK" ]]; then
+    SWAYSOCK="$SOCK" swaymsg reload || true
+fi
 notify-send "ftsnOS Updated" "Configs synced and Sway reloaded." || true
+echo "[+] ftsnOS update complete!"

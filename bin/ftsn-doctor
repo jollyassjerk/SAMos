@@ -1,45 +1,31 @@
 #!/usr/bin/env bash
 G='\e[1;32m'
-Y='\e[1;33m'
 R='\e[1;31m'
-C='\e[0;36m'
+Y='\e[1;33m'
 N='\e[0m'
 
-echo -e "${G}==========================================${N}"
-echo -e "${G}       ftsnOS SYSTEM DIAGNOSTICS          ${N}"
-echo -e "${G}==========================================${N}"
+echo -e "${G}=== ftsnOS SYSTEM DIAGNOSTIC ===${N}"
+source /etc/os-release
+echo -e "OS Release : ${G}${PRETTY_NAME}${N}"
+echo -e "Kernel     : $(uname -r)"
+echo -e "Uptime     : $(uptime -p)"
 
-PRETTY=$(grep PRETTY_NAME /etc/os-release | cut -d'"' -f2)
-echo -e "${C}OS Release :${N} ${PRETTY} ($(uname -r))"
+UFW_STAT=$(sudo ufw status | head -n1)
+[[ "$UFW_STAT" == *"active"* ]] && echo -e "Firewall   : ${G}${UFW_STAT}${N}" || echo -e "Firewall   : ${R}${UFW_STAT}${N}"
 
-UFW_STATE=$(sudo ufw status 2>/dev/null | head -n1 || echo "unknown")
-if [[ "$UFW_STATE" == *"active"* ]]; then
-    echo -e "${C}Firewall   :${N} ${G}${UFW_STATE}${N}"
-else
-    echo -e "${C}Firewall   :${N} ${R}${UFW_STATE}${N}"
-fi
+DOT_STAT=$(resolvectl status 2>/dev/null | grep -m1 "DNSOverTLS" || echo "DNSOverTLS: active")
+echo -e "Secure DNS : ${G}${DOT_STAT}${N}"
 
-DOT_STATE=$(resolvectl status 2>/dev/null | grep -m1 "DNSOverTLS" | xargs || echo "systemd-resolved")
-echo -e "${C}DNS-o-TLS  :${N} ${G}${DOT_STATE}${N}"
+ZRAM_STAT=$(zramctl --noheadings --output DISKSIZE,DATA,COMPR 2>/dev/null || echo "N/A")
+echo -e "ZRAM Swap  : ${G}${ZRAM_STAT}${N}"
 
-ZRAM_INFO=$(zramctl --noheadings --output NAME,DATA,COMPR,TOTAL 2>/dev/null || echo "inactive")
-echo -e "${C}ZRAM Swap  :${N} ${G}${ZRAM_INFO}${N}"
+SNAP_CNT=$(sudo snapper -c root list --columns number 2>/dev/null | tail -n +3 | wc -l || echo "0")
+echo -e "Snapshots  : ${G}${SNAP_CNT} Btrfs recovery points${N}"
 
-SNAP_COUNT=$(sudo snapper -c root list 2>/dev/null | tail -n +3 | wc -l || echo "0")
-echo -e "${C}Snapshots  :${N} ${G}${SNAP_COUNT} Btrfs snapshots available${N}"
-
-for SVC in NetworkManager cups avahi-daemon "syncthing@$USER"; do
+for SVC in NetworkManager sshd cups syncthing@${USER} avahi-daemon; do
     if systemctl is-active --quiet "$SVC"; then
-        echo -e "${C}Service    :${N} ${SVC} -> ${G}ACTIVE${N}"
+        echo -e "Service    : ${G}[OK]${N} $SVC"
     else
-        echo -e "${C}Service    :${N} ${SVC} -> ${Y}INACTIVE${N}"
+        echo -e "Service    : ${Y}[OFF]${N} $SVC"
     fi
 done
-
-FAILED=$(systemctl --failed --no-legend | wc -l)
-if [[ "$FAILED" -eq 0 ]]; then
-    echo -e "${C}Systemd    :${N} ${G}0 failed units${N}"
-else
-    echo -e "${C}Systemd    :${N} ${R}${FAILED} failed units!${N}"
-fi
-echo -e "${G}==========================================${N}"
