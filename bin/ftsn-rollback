@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+echo "=== ftsnOS Btrfs Snapshot Manager ==="
+sudo snapper -c root list
+echo ""
+echo "Options:"
+echo "  1) Create a new manual snapshot right now"
+echo "  2) Roll back to a snapshot ID (requires reboot)"
+echo "  3) Exit"
+read -rp "Select [1-3]: " OPT
+
+case "$OPT" in
+  1)
+    read -rp "Snapshot description: " DESC
+    sudo snapper -c root create -d "${DESC:-Manual snapshot}"
+    echo "[+] Snapshot created."
+    ;;
+  2)
+    read -rp "Enter Snapshot ID to restore: " SNAP_ID
+    echo "[!] Rolling back root filesystem to snapshot #$SNAP_ID..."
+    sudo snapper -c root rollback "$SNAP_ID"
+    echo "[+] Rollback queued. Reboot now to boot into snapshot #$SNAP_ID."
+    ;;
+  *)
+    exit 0
+    ;;
+esac

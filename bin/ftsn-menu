@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-choice=$(printf "󰊯  Setup Chrome Profiles\n󰒓  Edit ftsnOS Configs (Agent Shell)\n󰚰  Update ftsnOS (Git Pull & Sync)\n󰐪  Printer Setup (CUPS)\n󰖩  Network Manager\n󰃢  Create Btrfs Snapshot\n󰐥  Power Menu" | fuzzel --dmenu -p "ftsnOS > ")
+choice=$(printf "󰚩  Agentic OS Shell (Super+A)\n󰊯  Setup Chrome Profiles\n󰒓  System Health (ftsn-doctor)\n󰕍  Btrfs Snapshot / Rollback\n󰚰  Update ftsnOS (Git Pull & Sync)\n󰐪  Printer Setup (CUPS)\n󰖩  Network Manager\n󰐥  Power Menu" | fuzzel --dmenu -p "ftsnOS > ")
 
 case "$choice" in
+  *"Agentic OS"*)      alacritty -e ~/.local/bin/ftsn-agent ;;
   *"Chrome Profiles"*) alacritty -e ~/.local/bin/ftsn-chrome-init ;;
-  *"Agent Shell"*)     alacritty -e bash -c "cd ~/.local/share/ftsnOS && git status; exec bash" ;;
+  *"System Health"*)   alacritty -e bash -c "~/.local/bin/ftsn-doctor; read -rp 'Press Enter...'" ;;
+  *"Snapshot"*)        alacritty -e ~/.local/bin/ftsn-rollback ;;
   *"Update ftsnOS"*)   alacritty -e ~/.local/bin/ftsn-update ;;
   *"Printer Setup"*)   system-config-printer ;;
   *"Network"*)         alacritty -e nmtui ;;
-  *"Snapshot"*)        sudo snapper create -d "Manual ftsnOS snapshot" && notify-send "Snapshot Created" ;;
   *"Power Menu"*)      printf "Lock\nSuspend\nReboot\nShutdown" | fuzzel --dmenu | xargs -r -I{} systemctl $(echo {} | tr '[:upper:]' '[:lower:]') ;;
 esac

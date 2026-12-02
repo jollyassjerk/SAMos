@@ -19,7 +19,7 @@ fi
 
 lsblk -d -p -n -l -o NAME,SIZE,MODEL | grep -E "sd|nvme|vd"
 echo ""
-read -rp "Enter target drive to WIPE (e.g. /dev/nvme0n1 or /dev/sda): " DISK
+read -rp "Enter target drive to WIPE (e.g. /dev/nvme0n1 or /dev/sda or /dev/vda): " DISK
 read -rp "ALL DATA ON $DISK WILL BE DESTROYED. Type 'YES' to continue: " CONFIRM
 [[ "$CONFIRM" == "YES" ]] || exit 1
 
@@ -33,9 +33,9 @@ HOSTNAME=${HOSTNAME:-ftsnos}
 if ! command -v pacstrap &>/dev/null; then
     echo "[*] Non-Arch live environment detected. Installing arch-install-scripts..."
     if command -v apt-get &>/dev/null; then
-        apt-get update && apt-get install -y arch-install-scripts dosfstools btrfs-progs gdisk
+        apt-get update && apt-get install -y arch-install-scripts dosfstools btrfs-progs
     elif command -v dnf &>/dev/null; then
-        dnf install -y arch-install-scripts dosfstools btrfs-progs gdisk
+        dnf install -y arch-install-scripts dosfstools btrfs-progs
     else
         echo "Unsupported live USB package manager. Boot an Arch or Debian/Ubuntu/Fedora live ISO."
         exit 1
@@ -78,8 +78,8 @@ pacstrap -K /mnt base linux linux-firmware btrfs-progs networkmanager git sudo
 
 genfstab -U /mnt >> /mnt/etc/fstab
 
-echo "[*] Cloning ftsnOS repo into target system..."
-git clone "$REPO_URL" /mnt/root/ftsnOS
+echo "[*] Cloning ftsnOS repo inside target chroot..."
+arch-chroot /mnt git clone "$REPO_URL" /root/ftsnOS
 
 cat <<EOF > /mnt/root/install_vars.env
 USERNAME="$USERNAME"

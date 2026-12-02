@@ -1,0 +1,15 @@
+pkgname=ftsnos-core
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="ftsnOS Core System Branding, CLI Suite, and Hardened Defaults"
+arch=('any')
+url="https://github.com/jollyassjerk/ftsnOS"
+license=('MIT')
+depends=('sway' 'waybar' 'fuzzel' 'alacritty' 'ly' 'snapper' 'ufw' 'fastfetch')
+
+package() {
+    install -dm755 "$pkgdir/usr/local/bin"
+    for f in "$startdir/../../bin/"*; do
+        install -Dm755 "$f" "$pkgdir/usr/local/bin/$(basename "$f")"
+    done
+}

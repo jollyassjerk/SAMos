@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+G='\e[1;32m'
+Y='\e[1;33m'
+R='\e[1;31m'
+C='\e[0;36m'
+N='\e[0m'
+
+echo -e "${G}==========================================${N}"
+echo -e "${G}       ftsnOS SYSTEM DIAGNOSTICS          ${N}"
+echo -e "${G}==========================================${N}"
+
+PRETTY=$(grep PRETTY_NAME /etc/os-release | cut -d'"' -f2)
+echo -e "${C}OS Release :${N} ${PRETTY} ($(uname -r))"
+
+UFW_STATE=$(sudo ufw status 2>/dev/null | head -n1 || echo "unknown")
+if [[ "$UFW_STATE" == *"active"* ]]; then
+    echo -e "${C}Firewall   :${N} ${G}${UFW_STATE}${N}"
+else
+    echo -e "${C}Firewall   :${N} ${R}${UFW_STATE}${N}"
+fi
+
+DOT_STATE=$(resolvectl status 2>/dev/null | grep -m1 "DNSOverTLS" | xargs || echo "systemd-resolved")
+echo -e "${C}DNS-o-TLS  :${N} ${G}${DOT_STATE}${N}"
+
+ZRAM_INFO=$(zramctl --noheadings --output NAME,DATA,COMPR,TOTAL 2>/dev/null || echo "inactive")
+echo -e "${C}ZRAM Swap  :${N} ${G}${ZRAM_INFO}${N}"
+
+SNAP_COUNT=$(sudo snapper -c root list 2>/dev/null | tail -n +3 | wc -l || echo "0")
+echo -e "${C}Snapshots  :${N} ${G}${SNAP_COUNT} Btrfs snapshots available${N}"
+
+for SVC in NetworkManager cups avahi-daemon "syncthing@$USER"; do
+    if systemctl is-active --quiet "$SVC"; then
+        echo -e "${C}Service    :${N} ${SVC} -> ${G}ACTIVE${N}"
+    else
+        echo -e "${C}Service    :${N} ${SVC} -> ${Y}INACTIVE${N}"
+    fi
+done
+
+FAILED=$(systemctl --failed --no-legend | wc -l)
+if [[ "$FAILED" -eq 0 ]]; then
+    echo -e "${C}Systemd    :${N} ${G}0 failed units${N}"
+else
+    echo -e "${C}Systemd    :${N} ${R}${FAILED} failed units!${N}"
+fi
+echo -e "${G}==========================================${N}"

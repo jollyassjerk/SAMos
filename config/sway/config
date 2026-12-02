@@ -22,6 +22,7 @@ exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 bindsym $mod+Return exec $term
 bindsym $mod+Space exec $menu
 bindsym $mod+Alt+Space exec ~/.local/bin/ftsn-menu
+bindsym $mod+a exec $term -e ~/.local/bin/ftsn-agent
 bindsym $mod+w kill
 bindsym $mod+f fullscreen toggle
 bindsym $mod+Shift+Space floating toggle

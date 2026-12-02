@@ -49,3 +49,10 @@ nss-mdns
 avahi
 btop
 fastfetch
+jq
+fzf
+ripgrep
+fd
+bat
+eza
+tmux

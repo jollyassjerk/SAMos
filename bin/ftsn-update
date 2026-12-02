@@ -7,5 +7,5 @@ yay -S --noconfirm --needed - < aur.txt
 cp -r bin/* ~/.local/bin/
 chmod +x ~/.local/bin/*
 cp -r config/* ~/.config/
-swaymsg reload
-notify-send "ftsnOS Updated" "Configs synced and Sway reloaded."
+swaymsg reload || true
+notify-send "ftsnOS Updated" "Configs synced and Sway reloaded." || true
