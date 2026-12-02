@@ -76,7 +76,7 @@ cat <<'EOF' > /etc/systemd/resolved.conf.d/dns-over-tls.conf
 [Resolve]
 DNS=1.1.1.1#cloudflare-dns.com 9.9.9.9#dns.quad9.net
 FallbackDNS=1.0.0.1#cloudflare-dns.com
-DNSOverTLS=yes
+DNSOverTLS=opportunistic
 EOF
 
 cat <<'EOF' > /etc/NetworkManager/conf.d/mac-rand.conf
