@@ -61,3 +61,4 @@ ripgrep
 fd
 jq
 tmux
+xorg-xwayland
