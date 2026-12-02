@@ -21,7 +21,7 @@ PROFILE="$BUILD_DIR/profile"
 sed -i 's/^iso_name=.*/iso_name="ftsnOS"/' "$PROFILE/profiledef.sh"
 sed -i 's/^iso_label=.*/iso_label="FTSNOS_LIVE"/' "$PROFILE/profiledef.sh"
 sed -i 's/^iso_publisher=.*/iso_publisher="ftsnOS <https:\/\/bigsexysean.online>"/' "$PROFILE/profiledef.sh"
-sed -i 's/^iso_application=.*/iso_application="ftsnOS Live & Installer"/' "$PROFILE/profiledef.sh"
+sed -i 's/^iso_application=.*/iso_application="ftsnOS Live and Installer"/' "$PROFILE/profiledef.sh"
 
 find "$PROFILE/efiboot" "$PROFILE/syslinux" -type f -exec sed -i 's/Arch Linux/ftsnOS/g' {} +
 
