@@ -14,6 +14,12 @@ if [[ -f "$HOME/.bashrc" ]]; then
     sed -i '/^if .*XDG_VTNR.*then$/,/^fi$/d' "$HOME/.bashrc"
 fi
 
+# Sync cursor theme
+mkdir -p "$HOME/.local/share/icons"
+rm -rf "$HOME/.local/share/icons/samos"
+cp -r "$HOME/.local/share/SAMos/assets/cursor/samos" "$HOME/.local/share/icons/samos"
+grep -q 'XCURSOR_THEME' "$HOME/.bashrc" || printf 'export XCURSOR_THEME=samos\nexport XCURSOR_SIZE=32\n' >> "$HOME/.bashrc"
+
 SOCK=$(ls /run/user/$(id -u)/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
 if [[ -n "$SOCK" ]]; then
     SWAYSOCK="$SOCK" swaymsg reload || true

@@ -132,6 +132,9 @@ rm -rf "${USER_HOME}/.local/share/SAMos"
 cp -r /root/SAMos "${USER_HOME}/.local/share/SAMos"
 cp "${USER_HOME}/.local/share/SAMos/bin/"* "${USER_HOME}/.local/bin/"
 cp -r "${USER_HOME}/.local/share/SAMos/config/"* "${USER_HOME}/.config/"
+mkdir -p "${USER_HOME}/.local/share/icons"
+rm -rf "${USER_HOME}/.local/share/icons/samos"
+cp -r "${USER_HOME}/.local/share/SAMos/assets/cursor/samos" "${USER_HOME}/.local/share/icons/samos"
 chown -R "${USERNAME}:${USERNAME}" "${USER_HOME}"
 chmod +x "${USER_HOME}/.local/bin/"*
 
@@ -150,6 +153,8 @@ yay -S --noconfirm --needed - < ~/.local/share/SAMos/aur.txt
 
 cat <<'BASHEOF' > ~/.bashrc
 export PATH="$HOME/.local/bin:$PATH"
+export XCURSOR_THEME=samos
+export XCURSOR_SIZE=32
 PS1='\[\e[1;32m\][\u@SAMos \W]\$\[\e[0m\] '
 
 alias sys='samos-doctor'

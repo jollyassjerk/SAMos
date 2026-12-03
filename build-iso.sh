@@ -122,12 +122,16 @@ cp -r "$REPO_DIR" "$LIVE_HOME/.local/share/SAMos"
 rm -rf "$LIVE_HOME/.local/share/SAMos/.git" "$LIVE_HOME/.local/share/SAMos/out"
 cp "$LIVE_HOME/.local/share/SAMos/bin/"* "$LIVE_HOME/.local/bin/"
 cp -r "$LIVE_HOME/.local/share/SAMos/config/"* "$LIVE_HOME/.config/"
+mkdir -p "$LIVE_HOME/.local/share/icons"
+cp -r "$LIVE_HOME/.local/share/SAMos/assets/cursor/samos" "$LIVE_HOME/.local/share/icons/samos"
 chmod +x "$LIVE_HOME/.local/bin/"*
 # samos-menu in the repo already shows "Install SAMos to Disk" when
 # /usr/local/bin/install-samos exists (live ISO only) — no patching needed.
 
 cat <<'BASHEOF' > "$LIVE_HOME/.bashrc"
 export PATH="$HOME/.local/bin:$PATH"
+export XCURSOR_THEME=samos
+export XCURSOR_SIZE=32
 PS1='\[\e[1;32m\][live@SAMos-ISO \W]\$\[\e[0m\] '
 if [[ $- == *i* ]]; then fastfetch; fi
 if [[ -z "$WAYLAND_DISPLAY" && "${XDG_VTNR:-0}" -eq 1 ]]; then exec sway; fi
