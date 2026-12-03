@@ -37,11 +37,11 @@ cat <<'EOF' > /etc/issue
 \e[1;32m
    __ _                 ___  ____  
   / _| |_ ___ _ __     / _ \/ ___| 
- | |_| __/ __| '_ \   | | | \___ \ 
- |  _| |_\__ \ | | |  | |_| |___) |
- |_|  \__|___/_| |_|   \___/|____/  v1.2 (Bebop)
+ | |_| __/ __| '_ \\   | | | \\___ \
+ |  _| |__\\__ \\ | | |  | |_| |___) |
+ |_|  \\__|___/_| |_|   \\___/|____/  v1.2 (Bebop)
 \e[0;32m
- [AUTHORIZED ACCESS ONLY // KERNEL \r // TTY \l]
+ [AUTHORIZED ACCESS ONLY // KERNEL \\r // TTY \\l]
 \e[0m
 EOF
 
@@ -156,9 +156,6 @@ alias cat='bat --style=plain'
 
 if [[ $- == *i* ]]; then
     fastfetch
-fi
-
-if [[ -z "$DISPLAY" && "${XDG_VTNR:-0}" -eq 1 ]]; then
 fi
 BASHEOF
 USEREOF
