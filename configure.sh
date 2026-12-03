@@ -138,6 +138,19 @@ cp -r "${USER_HOME}/.local/share/SAMos/assets/cursor/samos" "${USER_HOME}/.local
 chown -R "${USERNAME}:${USERNAME}" "${USER_HOME}"
 chmod +x "${USER_HOME}/.local/bin/"*
 
+# Ship SAMos chrome extension (YT Music ad skipper) system-wide + wrapper so
+# google-chrome always launches with it loaded.
+mkdir -p /usr/share/samos/chrome-extensions
+rm -rf /usr/share/samos/chrome-extensions/adskipper
+cp -r "${USER_HOME}/.local/share/SAMos/assets/chrome-extensions/adskipper" /usr/share/samos/chrome-extensions/adskipper
+for b in google-chrome google-chrome-stable; do
+    cat > "/usr/local/bin/$b" <<'WRAP'
+#!/bin/sh
+exec /opt/google/chrome/google-chrome --load-extension=/usr/share/samos/chrome-extensions/adskipper "$@"
+WRAP
+    chmod 755 "/usr/local/bin/$b"
+done
+
 # Install yay & AUR packages + configure shell as user
 sudo -u "$USERNAME" bash <<'USEREOF'
 set -euo pipefail

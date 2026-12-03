@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "YT Music Ad Muter + Skipper",
+  "version": "1.2.0",
+  "description": "Mutes ads on YouTube Music, plays quiet filler music, and clicks Skip the moment it appears.",
+  "permissions": [
+    "storage",
+    "debugger"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Ad Muter + Skipper"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

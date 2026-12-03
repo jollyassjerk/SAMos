@@ -24,6 +24,15 @@ SOCK=$(ls /run/user/$(id -u)/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
 if [[ -n "$SOCK" ]]; then
     SWAYSOCK="$SOCK" swaymsg reload || true
 fi
+# Sync system-wide chrome extension + wrapper (needs root; same sudo window as pacman)
+sudo mkdir -p /usr/share/samos/chrome-extensions
+sudo rm -rf /usr/share/samos/chrome-extensions/adskipper
+sudo cp -r "$HOME/.local/share/SAMos/assets/chrome-extensions/adskipper" /usr/share/samos/chrome-extensions/adskipper
+for b in google-chrome google-chrome-stable; do
+  printf '#!/bin/sh\nexec /opt/google/chrome/google-chrome --load-extension=/usr/share/samos/chrome-extensions/adskipper "$@"\n' | sudo tee "/usr/local/bin/$b" >/dev/null
+  sudo chmod 755 "/usr/local/bin/$b"
+done
+
 # One-time dictation bootstrap (model download + user service)
 if command -v voxtype >/dev/null && [ ! -f "$HOME/.config/voxtype/.samos-setup-done" ]; then
     voxtype setup --download --no-post-install || true
