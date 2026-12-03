@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== ftsnOS Chrome Profile Bootstrapper ==="
+echo "=== SAMos Chrome Profile Bootstrapper ==="
 echo "Enter comma-separated profile names (e.g. Personal,Work,Dev):"
 read -rp "> " INPUT
 

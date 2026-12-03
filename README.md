@@ -1,17 +1,17 @@
-# ftsnOS 1.2 (Bebop)
+# SAMos 1.2 (Bebop)
 
 A fast, minimal, retro 90s hacker-inspired Arch Linux desktop environment built on **Sway + Waybar + fuzzel + ly**, hardened with **Btrfs Snapper automatic rollbacks**, **UFW**, **DNS-over-TLS**, and **MAC address randomization**.
 
 ## Quick Install (From Any Live USB)
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jollyassjerk/ftsnOS/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/jollyassjerk/SAMos/main/install.sh | bash
 ```
 
 ## Keybindings
 - `Super + Return` — Open translucent Alacritty terminal
 - `Super + Space` — App launcher (`fuzzel`)
-- `Super + Alt + Space` — `ftsnOS` Quick-Command Menu (`ftsn-menu`)
-- `Super + A` — Launch AI coding agent in `ftsnOS` repo (`ftsn-agent`)
+- `Super + Alt + Space` — `SAMos` Quick-Command Menu (`samos-menu`)
+- `Super + A` — Launch AI coding agent in `SAMos` repo (`samos-agent`)
 - `Super + Escape` — Lock screen (`swaylock`)
 - `Super + B` — Google Chrome
 - `Super + E` — Kate text editor

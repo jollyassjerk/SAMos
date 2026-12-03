@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CMD="${1:-menu}"
+shift || true
+
+case "$CMD" in
+  update)   exec "$HOME/.local/bin/samos-update" "$@" ;;
+  doctor)   exec "$HOME/.local/bin/samos-doctor" "$@" ;;
+  rollback) exec "$HOME/.local/bin/samos-rollback" "$@" ;;
+  agent)    exec "$HOME/.local/bin/samos-agent" "$@" ;;
+  chrome)   exec "$HOME/.local/bin/samos-chrome-init" "$@" ;;
+  menu)     exec "$HOME/.local/bin/samos-menu" "$@" ;;
+  *)
+    echo "Usage: samos {update|doctor|rollback|agent|chrome|menu}"
+    exit 1
+    ;;
+esac

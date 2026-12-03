@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_DIR="$HOME/.local/share/ftsnOS"
+REPO_DIR="$HOME/.local/share/SAMos"
 cd "$REPO_DIR"
 
 # Ensure Hermes config defaults to Nous Portal (no OpenRouter API key needed)
@@ -12,9 +12,9 @@ provider: nous
 HERMESEOF
 fi
 
-# Launch Alacritty directly into Hermes inside the ftsnOS repo
+# Launch Alacritty directly into Hermes inside the SAMos repo
 exec alacritty --working-directory "$REPO_DIR" -e bash -lc '
-echo "=== ftsnOS Agentic Shell (Hermes) ==="
+echo "=== SAMos Agentic Shell (Hermes) ==="
 git status -s
 echo ""
 if command -v hermes &>/dev/null; then

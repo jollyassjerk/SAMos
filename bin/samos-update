@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd ~/.local/share/ftsnOS
+cd ~/.local/share/SAMos
 git fetch origin
 git reset --hard origin/main
 sudo pacman -S --noconfirm --needed - < packages.txt
@@ -9,7 +9,7 @@ cp -r bin/* ~/.local/bin/
 chmod +x ~/.local/bin/*
 cp -r config/* ~/.config/
 
-# Remove the empty conditional that older ftsnOS installs wrote to .bashrc.
+# Remove the empty conditional that older SAMos installs wrote to .bashrc.
 if [[ -f "$HOME/.bashrc" ]]; then
     sed -i '/^if .*XDG_VTNR.*then$/,/^fi$/d' "$HOME/.bashrc"
 fi
@@ -18,5 +18,5 @@ SOCK=$(ls /run/user/$(id -u)/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
 if [[ -n "$SOCK" ]]; then
     SWAYSOCK="$SOCK" swaymsg reload || true
 fi
-notify-send "ftsnOS Updated" "Configs synced and Sway reloaded." || true
-echo "[+] ftsnOS update complete!"
+notify-send "SAMos Updated" "Configs synced and Sway reloaded." || true
+echo "[+] SAMos update complete!"

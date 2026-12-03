@@ -7,11 +7,11 @@
   "modules-center": ["clock"],
   "modules-right": ["cpu", "memory", "disk", "network", "pulseaudio", "battery", "tray"],
   "custom/os": {
-    "format": " 󰣇 ftsnOS ",
+    "format": " 󰣇 SAMos ",
     "tooltip": true,
-    "tooltip-format": "ftsnOS quick menu\nLeft-click: system menu\nRight-click: power menu",
-    "on-click": "~/.local/bin/ftsn-menu",
-    "on-click-right": "~/.local/bin/ftsn-menu --power"
+    "tooltip-format": "SAMos quick menu\nLeft-click: system menu\nRight-click: power menu",
+    "on-click": "~/.local/bin/samos-menu",
+    "on-click-right": "~/.local/bin/samos-menu --power"
   },
   "sway/workspaces": {
     "disable-scroll": true,

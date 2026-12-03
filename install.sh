@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${FTSN_REPO:-https://github.com/jollyassjerk/ftsnOS.git}"
+REPO_URL="${SAMOS_REPO:-${FTSN_REPO:-https://github.com/jollyassjerk/SAMos.git}}"
 
 echo "=========================================="
-echo "   __ _                 ___  ____  "
-echo "  / _| |_ ___ _ __     / _ \/ ___| "
-echo " | |_| __/ __| '_ \   | | | \___ \ "
-echo " |  _| |_\__ \ | | |  | |_| |___) |"
-echo " |_|  \__|___/_| |_|   \___/|____/ "
-echo "     v1.3 UNIVERSAL NET-BOOTSTRAPPER      "
+echo '   ____    _    __  __   ___    ____  '
+echo '  / ___|  / \  |  \/  | / _ \  / ___| '
+echo '  \___ \ / _ \ | |\/| || | | | \___ \ '
+echo '   ___) / ___ \| |  | || |_| |  ___) |'
+echo '  |____/_/   \_\_|  |_| \___/  |____/ '
+echo "     SAMos v1.3 UNIVERSAL NET-BOOTSTRAPPER"
 echo "=========================================="
 
 if [[ $EUID -ne 0 ]]; then
@@ -27,8 +27,8 @@ read -rp "Enter your username [default: sean]: " USERNAME < /dev/tty
 USERNAME=${USERNAME:-sean}
 read -rsp "Enter password for $USERNAME (and root): " PASSWORD < /dev/tty
 echo ""
-read -rp "Enter hostname [default: ftsnos]: " HOSTNAME < /dev/tty
-HOSTNAME=${HOSTNAME:-ftsnos}
+read -rp "Enter hostname [default: samos]: " HOSTNAME < /dev/tty
+HOSTNAME=${HOSTNAME:-samos}
 
 if ! command -v pacstrap &>/dev/null; then
     echo "[*] Non-Arch live environment detected. Installing arch-install-scripts..."
@@ -78,7 +78,7 @@ mount "$PART_EFI" /mnt/boot/efi
 # Build clean online pacman config using variables so URLs are never stripped
 M1="mirror.rackspace.com/archlinux"
 M2="mirrors.edge.kernel.org/archlinux"
-cat <<PCEOF > /tmp/ftsn-pacman.conf
+cat <<PCEOF > /tmp/samos-pacman.conf
 [options]
 Architecture = auto
 ParallelDownloads = 10
@@ -97,12 +97,12 @@ PCEOF
 pacman -Sy --noconfirm archlinux-keyring || true
 
 echo "[*] Bootstrapping base Arch system..."
-pacstrap -C /tmp/ftsn-pacman.conf -K /mnt base linux linux-firmware intel-ucode amd-ucode btrfs-progs networkmanager git sudo archlinux-keyring
+pacstrap -C /tmp/samos-pacman.conf -K /mnt base linux linux-firmware intel-ucode amd-ucode btrfs-progs networkmanager git sudo archlinux-keyring
 
 genfstab -U /mnt >> /mnt/etc/fstab
 
-echo "[*] Cloning ftsnOS repo inside target chroot..."
-arch-chroot /mnt git clone "$REPO_URL" /root/ftsnOS
+echo "[*] Cloning SAMos repo inside target chroot..."
+arch-chroot /mnt git clone "$REPO_URL" /root/SAMos
 
 cat <<EOF > /mnt/root/install_vars.env
 USERNAME="$USERNAME"
@@ -111,11 +111,11 @@ HOSTNAME="$HOSTNAME"
 REPO_URL="$REPO_URL"
 EOF
 
-chmod +x /mnt/root/ftsnOS/configure.sh
-arch-chroot /mnt /root/ftsnOS/configure.sh
+chmod +x /mnt/root/SAMos/configure.sh
+arch-chroot /mnt /root/SAMos/configure.sh
 
-rm -f /mnt/root/install_vars.env /tmp/ftsn-pacman.conf
+rm -f /mnt/root/install_vars.env /tmp/samos-pacman.conf
 umount -R /mnt
-echo "[+] ftsnOS v1.3 installation complete! Rebooting in 5 seconds..."
+echo "[+] SAMos v1.3 installation complete! Rebooting in 5 seconds..."
 sleep 5
 reboot

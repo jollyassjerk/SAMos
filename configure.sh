@@ -16,40 +16,44 @@ sed -i '/^\[options\]/a DisableDownloadTimeout' /etc/pacman.conf
 echo "root:$PASSWORD" | chpasswd
 id -u "$USERNAME" &>/dev/null || useradd -m -G wheel,audio,video,storage,lp -s /bin/bash "$USERNAME"
 echo "$USERNAME:$PASSWORD" | chpasswd
-echo "%wheel ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/99-ftsnos
+echo "%wheel ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/99-samos
 
 # Install official packages
-pacman -Syu --noconfirm --needed - < /root/ftsnOS/packages.txt
+pacman -Syu --noconfirm --needed - < /root/SAMos/packages.txt
 
-# System-level ftsnOS Branding
+# System-level SAMos Branding
 cat <<'EOF' > /etc/os-release
-NAME="ftsnOS"
-PRETTY_NAME="ftsnOS 1.2 (Bebop)"
-ID=ftsnos
+NAME="SAMos"
+PRETTY_NAME="SAMos 1.2 (Bebop)"
+ID=samos
 ID_LIKE=arch
 BUILD_ID=rolling
 ANSI_COLOR="38;2;51;255;51"
 HOME_URL="https://bigsexysean.online"
-LOGO=ftsnos
+LOGO=samos
 EOF
+
+install -Dm644 /root/SAMos/assets/samos-logo.png /usr/share/pixmaps/samos.png
 
 cat <<'EOF' > /etc/issue
 \e[1;32m
-   __ _                 ___  ____  
-  / _| |_ ___ _ __     / _ \/ ___| 
- | |_| __/ __| '_ \\   | | | \\___ \
- |  _| |__\\__ \\ | | |  | |_| |___) |
- |_|  \\__|___/_| |_|   \\___/|____/  v1.2 (Bebop)
+   ____    _    __  __   ___    ____
+  / ___|  / \  |  \/  | / _ \  / ___|
+  \\___ \ / _ \ | |\/| || | | | \\___ \
+   ___) / ___ \| |  | || |_| |  ___) |
+  |____/_/   \_\_|  |_| \\___/  |____/  v1.2 (Bebop)
 \e[0;32m
  [AUTHORIZED ACCESS ONLY // KERNEL \\r // TTY \\l]
 \e[0m
 EOF
 
 # Bootloader + Retro Green GRUB Theme
-sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="ftsnOS"/' /etc/default/grub
+sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="SAMos"/' /etc/default/grub
 grep -q "^GRUB_COLOR_NORMAL" /etc/default/grub || echo 'GRUB_COLOR_NORMAL="light-green/black"' >> /etc/default/grub
 grep -q "^GRUB_COLOR_HIGHLIGHT" /etc/default/grub || echo 'GRUB_COLOR_HIGHLIGHT="black/light-green"' >> /etc/default/grub
-grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ftsnOS
+install -Dm644 /root/SAMos/assets/boot-splash.png /boot/grub/samos-splash.png
+grep -q '^GRUB_BACKGROUND=' /etc/default/grub || echo 'GRUB_BACKGROUND="/boot/grub/samos-splash.png"' >> /etc/default/grub
+grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=SAMos
 grub-mkconfig -o /boot/grub/grub.cfg
 
 # Configure Snapper automatic snapshots (idempotent)
@@ -121,13 +125,13 @@ save = true
 session_log = .ly-session.log
 EOF
 
-# Copy ftsnOS repo to user's home as root first so permissions are clean
+# Copy SAMos repo to user's home as root first so permissions are clean
 USER_HOME="/home/${USERNAME}"
 mkdir -p "${USER_HOME}/.local/share" "${USER_HOME}/.local/bin" "${USER_HOME}/.config"
-rm -rf "${USER_HOME}/.local/share/ftsnOS"
-cp -r /root/ftsnOS "${USER_HOME}/.local/share/ftsnOS"
-cp "${USER_HOME}/.local/share/ftsnOS/bin/"* "${USER_HOME}/.local/bin/"
-cp -r "${USER_HOME}/.local/share/ftsnOS/config/"* "${USER_HOME}/.config/"
+rm -rf "${USER_HOME}/.local/share/SAMos"
+cp -r /root/SAMos "${USER_HOME}/.local/share/SAMos"
+cp "${USER_HOME}/.local/share/SAMos/bin/"* "${USER_HOME}/.local/bin/"
+cp -r "${USER_HOME}/.local/share/SAMos/config/"* "${USER_HOME}/.config/"
 chown -R "${USERNAME}:${USERNAME}" "${USER_HOME}"
 chmod +x "${USER_HOME}/.local/bin/"*
 
@@ -142,14 +146,14 @@ if ! command -v yay &>/dev/null; then
     cd /tmp && rm -rf yay-bin
 fi
 
-yay -S --noconfirm --needed - < ~/.local/share/ftsnOS/aur.txt
+yay -S --noconfirm --needed - < ~/.local/share/SAMos/aur.txt
 
 cat <<'BASHEOF' > ~/.bashrc
 export PATH="$HOME/.local/bin:$PATH"
-PS1='\[\e[1;32m\][\u@ftsnOS \W]\$\[\e[0m\] '
+PS1='\[\e[1;32m\][\u@SAMos \W]\$\[\e[0m\] '
 
-alias sys='ftsn-doctor'
-alias rollback='ftsn-rollback'
+alias sys='samos-doctor'
+alias rollback='samos-rollback'
 alias ls='eza --icons --group-directories-first'
 alias ll='eza -la --icons --group-directories-first'
 alias cat='bat --style=plain'
@@ -160,5 +164,5 @@ fi
 BASHEOF
 USEREOF
 
-echo "%wheel ALL=(ALL:ALL) ALL" > /etc/sudoers.d/99-ftsnos
-rm -rf /root/ftsnOS
+echo "%wheel ALL=(ALL:ALL) ALL" > /etc/sudoers.d/99-samos
+rm -rf /root/SAMos

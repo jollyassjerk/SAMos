@@ -4,7 +4,7 @@ R='\e[1;31m'
 Y='\e[1;33m'
 N='\e[0m'
 
-echo -e "${G}=== ftsnOS SYSTEM DIAGNOSTIC ===${N}"
+echo -e "${G}=== SAMos SYSTEM DIAGNOSTIC ===${N}"
 source /etc/os-release
 echo -e "OS Release : ${G}${PRETTY_NAME}${N}"
 echo -e "Kernel     : $(uname -r)"
