@@ -106,3 +106,13 @@ USERNAME="$USERNAME"
 PASSWORD="$PASSWORD"
 HOSTNAME="$HOSTNAME"
 REPO_URL="$REPO_URL"
+EOF
+
+chmod +x /mnt/root/ftsnOS/configure.sh
+arch-chroot /mnt /root/ftsnOS/configure.sh
+
+rm -f /mnt/root/install_vars.env /tmp/ftsn-pacman.conf
+umount -R /mnt
+echo "[+] ftsnOS v1.3 installation complete! Rebooting in 5 seconds..."
+sleep 5
+reboot
