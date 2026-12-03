@@ -76,8 +76,8 @@ mount -o noatime,compress=zstd,subvol=@snapshots "$PART_ROOT" /mnt/.snapshots
 mount "$PART_EFI" /mnt/boot/efi
 
 # Build clean online pacman config using variables so URLs are never stripped
-M1="://rackspace.com"
-M2="://pkgbuild.com"
+M1="mirror.rackspace.com/archlinux"
+M2="mirrors.edge.kernel.org/archlinux"
 cat <<PCEOF > /tmp/ftsn-pacman.conf
 [options]
 Architecture = auto
