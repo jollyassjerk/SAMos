@@ -82,7 +82,7 @@ cat <<PCEOF > /tmp/ftsn-pacman.conf
 [options]
 Architecture = auto
 ParallelDownloads = 10
-SigLevel = Never
+SigLevel = Required DatabaseOptional
 
 [core]
 Server = https://${M1}/\$repo/os/\$arch
@@ -93,8 +93,11 @@ Server = https://${M1}/\$repo/os/\$arch
 Server = https://${M2}/\$repo/os/\$arch
 PCEOF
 
+# Refresh the live environment's keyring first to avoid marginal-trust failures mid-install
+pacman -Sy --noconfirm archlinux-keyring || true
+
 echo "[*] Bootstrapping base Arch system..."
-pacstrap -C /tmp/ftsn-pacman.conf -K /mnt base linux linux-firmware intel-ucode amd-ucode btrfs-progs networkmanager git sudo
+pacstrap -C /tmp/ftsn-pacman.conf -K /mnt base linux linux-firmware intel-ucode amd-ucode btrfs-progs networkmanager git sudo archlinux-keyring
 
 genfstab -U /mnt >> /mnt/etc/fstab
 

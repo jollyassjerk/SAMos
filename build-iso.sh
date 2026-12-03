@@ -64,21 +64,12 @@ cp -r "$REPO_DIR" "$PROFILE/airootfs/opt/ftsnOS"
 rm -rf "$PROFILE/airootfs/opt/ftsnOS/.git" "$PROFILE/airootfs/opt/ftsnOS/out"
 
 mkdir -p "$PROFILE/airootfs/usr/local/bin"
+# Installer always runs the copy baked into the ISO — never fetches code from the network.
 cat <<'INSTEOF' > "$PROFILE/airootfs/usr/local/bin/install-ftsnos"
 #!/usr/bin/env bash
 set -euo pipefail
 echo "=== ftsnOS Disk Installer ==="
-H="://githubusercontent.com"
-U="jollyassjerk"
-R="ftsnOS"
-B="main"
-if curl -fsSL --connect-timeout 4 "https://${H}/${U}/${R}/${B}/install.sh" -o /tmp/install.sh 2>/dev/null; then
-    echo "[*] Pulled latest install.sh from GitHub..."
-    sudo bash /tmp/install.sh
-else
-    echo "[*] Offline or GitHub unreachable; using baked-in /opt/ftsnOS/install.sh..."
-    sudo bash /opt/ftsnOS/install.sh
-fi
+sudo bash /opt/ftsnOS/install.sh
 INSTEOF
 chmod +x "$PROFILE/airootfs/usr/local/bin/install-ftsnos"
 
@@ -94,7 +85,7 @@ ln -sf /usr/lib/systemd/system/NetworkManager.service "$PROFILE/airootfs/etc/sys
 
 echo "live:x:1000:1000:ftsnOS Live User:/home/live:/bin/bash" >> "$PROFILE/airootfs/etc/passwd"
 echo "live:x:1000:" >> "$PROFILE/airootfs/etc/group"
-echo "live::19000:0:99999:7:::" >> "$PROFILE/airootfs/etc/shadow"
+echo "live:!:19000:0:99999:7:::" >> "$PROFILE/airootfs/etc/shadow"
 mkdir -p "$PROFILE/airootfs/etc/sudoers.d"
 echo "live ALL=(ALL:ALL) NOPASSWD: ALL" > "$PROFILE/airootfs/etc/sudoers.d/live"
 chmod 440 "$PROFILE/airootfs/etc/sudoers.d/live"
@@ -106,9 +97,8 @@ rm -rf "$LIVE_HOME/.local/share/ftsnOS/.git" "$LIVE_HOME/.local/share/ftsnOS/out
 cp "$LIVE_HOME/.local/share/ftsnOS/bin/"* "$LIVE_HOME/.local/bin/"
 cp -r "$LIVE_HOME/.local/share/ftsnOS/config/"* "$LIVE_HOME/.config/"
 chmod +x "$LIVE_HOME/.local/bin/"*
-
-sed -i 's/choice=\$(printf "/choice=\$(printf "    Install ftsnOS to Disk\\n/' "$LIVE_HOME/.local/bin/ftsn-menu"
-sed -i '/case "\$choice" in/a \  *"Install ftsnOS"*) alacritty -e install-ftsnos ;;' "$LIVE_HOME/.local/bin/ftsn-menu"
+# ftsn-menu in the repo already shows "Install ftsnOS to Disk" when
+# /usr/local/bin/install-ftsnos exists (live ISO only) — no patching needed.
 
 cat <<'BASHEOF' > "$LIVE_HOME/.bashrc"
 export PATH="$HOME/.local/bin:$PATH"
