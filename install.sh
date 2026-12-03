@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${FTSN_REPO:-https://github.com/jollyassjerk/ftsnOS.git}"
+REPO_URL="${FTSN_REPO:-https://github.com}"
 
 echo "=========================================="
 echo "   __ _                 ___  ____  "
@@ -9,7 +9,7 @@ echo "  / _| |_ ___ _ __     / _ \/ ___| "
 echo " | |_| __/ __| '_ \   | | | \___ \ "
 echo " |  _| |_\__ \ | | |  | |_| |___) |"
 echo " |_|  \__|___/_| |_|   \___/|____/ "
-echo "      v1.2 LIVE USB BOOTSTRAPPER   "
+echo "     v1.3 UNIVERSAL NET-BOOTSTRAPPER      "
 echo "=========================================="
 
 if [[ $EUID -ne 0 ]]; then
@@ -19,28 +19,32 @@ fi
 
 lsblk -d -p -n -l -o NAME,SIZE,MODEL | grep -E "sd|nvme|vd"
 echo ""
-read -rp "Enter target drive to WIPE (e.g. /dev/nvme0n1 or /dev/sda or /dev/vda): " DISK
-read -rp "ALL DATA ON $DISK WILL BE DESTROYED. Type 'YES' to continue: " CONFIRM
-[[ "$CONFIRM" == "YES" ]] || exit 1
+read -rp "Enter target drive to WIPE (e.g. /dev/nvme0n1 or /dev/sda or /dev/vda): " DISK < /dev/tty
+read -rp "ALL DATA ON $DISK WILL BE DESTROYED. Type 'YES' to continue: " CONFIRM < /dev/tty
+[[ "${CONFIRM:-}" == "YES" ]] || exit 1
 
-read -rp "Enter your username [default: sean]: " USERNAME
+read -rp "Enter your username [default: sean]: " USERNAME < /dev/tty
 USERNAME=${USERNAME:-sean}
-read -rsp "Enter password for $USERNAME (and root): " PASSWORD
+read -rsp "Enter password for $USERNAME (and root): " PASSWORD < /dev/tty
 echo ""
-read -rp "Enter hostname [default: ftsnos]: " HOSTNAME
+read -rp "Enter hostname [default: ftsnos]: " HOSTNAME < /dev/tty
 HOSTNAME=${HOSTNAME:-ftsnos}
 
+# 1. Ensure pacstrap & partition tools exist on ANY live USB
 if ! command -v pacstrap &>/dev/null; then
     echo "[*] Non-Arch live environment detected. Installing arch-install-scripts..."
     if command -v apt-get &>/dev/null; then
-        apt-get update && apt-get install -y arch-install-scripts dosfstools btrfs-progs
+        apt-get update && apt-get install -y arch-install-scripts dosfstools btrfs-progs gdisk
     elif command -v dnf &>/dev/null; then
-        dnf install -y arch-install-scripts dosfstools btrfs-progs
+        dnf install -y arch-install-scripts dosfstools btrfs-progs gdisk
     else
-        echo "Unsupported live USB package manager. Boot an Arch or Debian/Ubuntu/Fedora live ISO."
+        echo "Unsupported live USB package manager. Boot an Arch, Omarchy, Ubuntu, Mint, or Fedora live ISO."
         exit 1
     fi
 fi
+
+# 2. Clean up any leftover mounts from a prior interrupted attempt
+umount -R /mnt 2>/dev/null || true
 
 echo "[*] Partitioning $DISK (EFI + Btrfs root)..."
 wipefs -af "$DISK"
@@ -73,8 +77,24 @@ mount -o noatime,compress=zstd,subvol=@home "$PART_ROOT" /mnt/home
 mount -o noatime,compress=zstd,subvol=@snapshots "$PART_ROOT" /mnt/.snapshots
 mount "$PART_EFI" /mnt/boot/efi
 
+# 3. Generate a clean online pacman config in /tmp so offline USB mirrors (e.g. Omarchy) never break pacstrap
+cat <<'PCEOF' > /tmp/ftsn-pacman.conf
+[options]
+Architecture = auto
+ParallelDownloads = 10
+SigLevel = Never
+
+[core]
+Server = https://rackspace.com
+Server = https://pkgbuild.com
+
+[extra]
+Server = https://rackspace.com
+Server = https://pkgbuild.com
+PCEOF
+
 echo "[*] Bootstrapping base Arch system..."
-pacstrap -K /mnt base linux linux-firmware btrfs-progs networkmanager git sudo
+pacstrap -C /tmp/ftsn-pacman.conf -K /mnt base linux linux-firmware intel-ucode amd-ucode btrfs-progs networkmanager git sudo
 
 genfstab -U /mnt >> /mnt/etc/fstab
 
@@ -86,13 +106,3 @@ USERNAME="$USERNAME"
 PASSWORD="$PASSWORD"
 HOSTNAME="$HOSTNAME"
 REPO_URL="$REPO_URL"
-EOF
-
-chmod +x /mnt/root/ftsnOS/configure.sh
-arch-chroot /mnt /root/ftsnOS/configure.sh
-
-rm -f /mnt/root/install_vars.env
-umount -R /mnt
-echo "[+] ftsnOS v1.2 installation complete! Rebooting in 5 seconds..."
-sleep 5
-reboot
