@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${FTSN_REPO:-https://github.com}"
+REPO_URL="${FTSN_REPO:-https://github.com/jollyassjerk/ftsnOS.git}"
 
 echo "=========================================="
 echo "   __ _                 ___  ____  "
