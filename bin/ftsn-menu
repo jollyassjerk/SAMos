@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
-choice=$(printf "󰊯  Setup Chrome Profiles\n󰒓  Agent Shell (Edit ftsnOS)\n󰚰  Update ftsnOS (Git Sync)\n🩺  System Doctor (Health Check)\n󰕌  Btrfs Rollback Manager\n󰐪  Printer Setup (CUPS)\n󰖩  Network Manager\n󰐥  Power Menu" | fuzzel --dmenu -p "ftsnOS > ")
+set -euo pipefail
+
+if [[ "${1:-}" == "--power" ]]; then
+    choice=$(printf "Lock screen\nSuspend\nReboot\nShut down" | fuzzel --dmenu -p "Power > ") || exit 0
+    case "$choice" in
+        "Lock screen") swaylock -f -c 090b10 --ring-color 33ff33 --key-hl-color f1fa8c --inside-color 090b10 --text-color 33ff33 ;;
+        Suspend) systemctl suspend ;;
+        Reboot) systemctl reboot ;;
+        "Shut down") systemctl poweroff ;;
+    esac
+    exit 0
+fi
+
+choice=$(printf "󰊯  Chrome Profiles\n󰒓  Hermes Agent Shell\n󰚰  Update ftsnOS\n🩺  System Doctor\n󰕌  Btrfs Rollback Manager\n󰐪  Printer Setup\n󰖟  Network Manager\n󰐥  Power Menu" | fuzzel --dmenu -p "ftsnOS > ") || exit 0
 
 case "$choice" in
-  *"Chrome Profiles"*) alacritty -e ~/.local/bin/ftsn-chrome-init ;;
-  *"Agent Shell"*)     ~/.local/bin/ftsn-agent ;;
-  *"Update ftsnOS"*)   alacritty -e ~/.local/bin/ftsn-update ;;
-  *"System Doctor"*)   alacritty -e bash -c "~/.local/bin/ftsn-doctor; read -rp 'Press Enter to close...'" ;;
-  *"Rollback"*)        alacritty -e ~/.local/bin/ftsn-rollback ;;
-  *"Printer Setup"*)   system-config-printer ;;
-  *"Network"*)         alacritty -e nmtui ;;
-  *"Power Menu"*)
-    pchoice=$(printf "Lock\nSuspend\nReboot\nShutdown" | fuzzel --dmenu -p "Power > ")
-    case "$pchoice" in
-      Lock)     swaylock -f -c 090b10 --ring-color 33ff33 --key-hl-color f1fa8c --inside-color 090b10 --text-color 33ff33 ;;
-      Suspend)  systemctl suspend ;;
-      Reboot)   systemctl reboot ;;
-      Shutdown) systemctl poweroff ;;
-    esac
-    ;;
+    *"Chrome Profiles"*) alacritty -e ~/.local/bin/ftsn-chrome-init ;;
+    *"Hermes Agent Shell"*) ~/.local/bin/ftsn-agent ;;
+    *"Update ftsnOS"*) alacritty -e ~/.local/bin/ftsn-update ;;
+    *"System Doctor"*) alacritty -e bash -lc '~/.local/bin/ftsn-doctor; read -rp "Press Enter to close..."' ;;
+    *"Rollback Manager"*) alacritty -e ~/.local/bin/ftsn-rollback ;;
+    *"Printer Setup"*) system-config-printer ;;
+    *"Network Manager"*) alacritty -e nmtui ;;
+    *"Power Menu"*) exec "$HOME/.local/bin/ftsn-menu" --power ;;
 esac

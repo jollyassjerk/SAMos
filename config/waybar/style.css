@@ -3,20 +3,59 @@
   font-size: 12px;
   border-radius: 0;
 }
+
 window#waybar {
-  background: rgba(9, 11, 16, 0.88);
+  background: rgba(9, 11, 16, 0.94);
   border-bottom: 1px solid #33ff33;
   color: #33ff33;
 }
+
+#custom-os {
+  padding: 0 12px;
+  background: #33ff33;
+  color: #090b10;
+  font-weight: bold;
+}
+
 #workspaces button {
   padding: 0 8px;
   color: #8b949e;
+  background: transparent;
+  border: none;
 }
+
 #workspaces button.focused {
   background: #33ff33;
   color: #090b10;
   font-weight: bold;
 }
-#clock, #network, #pulseaudio, #cpu, #memory {
-  padding: 0 10px;
+
+#workspaces button:hover {
+  background: #1b5e20;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+#window {
+  padding: 0 12px;
+  color: #c9d1d9;
+}
+
+#clock,
+#network,
+#pulseaudio,
+#cpu,
+#memory,
+#disk,
+#battery,
+#tray {
+  padding: 0 9px;
+}
+
+#battery.warning {
+  color: #f1fa8c;
+}
+
+#battery.critical {
+  color: #ff5555;
 }

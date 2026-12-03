@@ -1,17 +1,73 @@
 {
   "layer": "top",
   "position": "top",
-  "height": 28,
-  "modules-left": ["custom/os", "sway/workspaces"],
+  "height": 30,
+  "spacing": 0,
+  "modules-left": ["custom/os", "sway/workspaces", "sway/window"],
   "modules-center": ["clock"],
-  "modules-right": ["network", "pulseaudio", "cpu", "memory"],
+  "modules-right": ["cpu", "memory", "disk", "network", "pulseaudio", "battery", "tray"],
   "custom/os": {
-    "format": " [ftsnOS] ",
-    "on-click": "~/.local/bin/ftsn-menu"
+    "format": " 󰣇 ftsnOS ",
+    "tooltip": true,
+    "tooltip-format": "ftsnOS quick menu\nLeft-click: system menu\nRight-click: power menu",
+    "on-click": "~/.local/bin/ftsn-menu",
+    "on-click-right": "~/.local/bin/ftsn-menu --power"
   },
-  "clock": { "format": "{:%a %b %d  %H:%M}" },
-  "network": { "format-wifi": "NET: {essid}", "format-ethernet": "ETH: UP", "format-disconnected": "OFFLINE" },
-  "pulseaudio": { "format": "VOL: {volume}%" },
-  "cpu": { "format": "CPU: {usage}%" },
-  "memory": { "format": "RAM: {used:0.1f}G" }
+  "sway/workspaces": {
+    "disable-scroll": true,
+    "all-outputs": true,
+    "format": "{name}"
+  },
+  "sway/window": {
+    "max-length": 50,
+    "tooltip": false
+  },
+  "clock": {
+    "format": "{:%a %b %d  %H:%M}",
+    "tooltip-format": "{:%A, %B %d, %Y  %H:%M:%S}"
+  },
+  "cpu": {
+    "format": "CPU {usage}%",
+    "tooltip": true
+  },
+  "memory": {
+    "format": "RAM {used:0.1f}G",
+    "tooltip-format": "Used: {used:0.2f} GiB / {total:0.2f} GiB"
+  },
+  "disk": {
+    "format": "DISK {percentage_used}%",
+    "path": "/",
+    "tooltip-format": "Root filesystem: {used} / {total} ({percentage_used}%)"
+  },
+  "network": {
+    "format-wifi": "WIFI {essid}",
+    "format-ethernet": "ETH {ifname}",
+    "format-linked": "NET {ifname}",
+    "format-disconnected": "NET offline",
+    "tooltip-format": "{ifname}: {ipaddr}/{cidr}"
+  },
+  "pulseaudio": {
+    "format": "VOL {volume}%{icon}",
+    "format-muted": "VOL muted",
+    "format-icons": {
+      "default": ["", "", ""]
+    },
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-scroll-up": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
+  },
+  "battery": {
+    "states": {
+      "warning": 30,
+      "critical": 15
+    },
+    "format": "BAT {capacity}%",
+    "format-charging": "BAT {capacity}%+",
+    "format-plugged": "AC {capacity}%",
+    "tooltip-format": "{timeTo}\n{capacity}%"
+  },
+  "tray": {
+    "icon-size": 15,
+    "spacing": 8
+  }
 }
