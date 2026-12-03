@@ -84,3 +84,4 @@ pciutils
 usbutils
 thunar
 pavucontrol
+wtype

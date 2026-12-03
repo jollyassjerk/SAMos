@@ -1,0 +1,29 @@
+# SAMos dictation — voxtype configuration
+# Docs: https://voxtype.io  (mirrors Omarchy's defaults, Base English model)
+
+state_file = "auto"
+
+[audio]
+device = "default"
+sample_rate = 16000
+max_duration_secs = 60
+pause_media = true
+
+[audio.feedback]
+enabled = true
+theme = "default"
+
+[whisper]
+model = "base.en"
+language = "en"
+translate = false
+
+[output]
+mode = "type"
+fallback_to_clipboard = true
+type_delay_ms = 1
+
+[output.notification]
+on_recording_start = true
+on_recording_stop = false
+on_transcription = false

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# SAMos voice dictation — thin wrapper around voxtype (Omarchy-style).
+# Usage: samos-dictate [start|stop|toggle]   (default: toggle)
+set -euo pipefail
+
+if ! command -v voxtype >/dev/null 2>&1; then
+    notify-send "SAMos Dictation" "voxtype not installed. Run: yay -S voxtype-bin" || true
+    exit 1
+fi
+
+case "${1:-toggle}" in
+  start|toggle)
+    exec voxtype record "${1}"
+    ;;
+  stop)
+    if [[ "$(voxtype status 2>/dev/null || echo stopped)" == "stopped" ]]; then
+        exit 0
+    fi
+    exec voxtype record stop
+    ;;
+  status)
+    exec voxtype status
+    ;;
+  *)
+    echo "Usage: samos-dictate [start|stop|toggle|status]" >&2
+    exit 2
+    ;;
+esac

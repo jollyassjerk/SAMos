@@ -24,5 +24,13 @@ SOCK=$(ls /run/user/$(id -u)/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
 if [[ -n "$SOCK" ]]; then
     SWAYSOCK="$SOCK" swaymsg reload || true
 fi
+# One-time dictation bootstrap (model download + user service)
+if command -v voxtype >/dev/null && [ ! -f "$HOME/.config/voxtype/.samos-setup-done" ]; then
+    voxtype setup --download --no-post-install || true
+    voxtype setup systemd || true
+    systemctl --user enable --now voxtype.service 2>/dev/null || true
+    touch "$HOME/.config/voxtype/.samos-setup-done"
+fi
+
 notify-send "SAMos Updated" "Configs synced and Sway reloaded." || true
 echo "[+] SAMos update complete!"

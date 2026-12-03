@@ -27,6 +27,9 @@ bindsym $mod+Return exec $term
 bindsym $mod+Space exec $menu
 bindsym $mod+Alt+Space exec ~/.local/bin/samos-menu
 bindsym $mod+a exec ~/.local/bin/samos-agent
+bindsym $mod+Ctrl+x exec ~/.local/bin/samos-dictate toggle
+bindsym F9 exec ~/.local/bin/samos-dictate start
+bindsym --release F9 exec ~/.local/bin/samos-dictate stop
 bindsym $mod+Escape exec swaylock -f -c 090b10 --ring-color 33ff33 --key-hl-color f1fa8c --inside-color 090b10 --text-color 33ff33
 bindsym $mod+w kill
 bindsym $mod+f fullscreen toggle

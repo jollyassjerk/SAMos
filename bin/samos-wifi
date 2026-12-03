@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# SAMos Wi-Fi picker — fuzzel-based, Omarchy-style.
+# Left-click from waybar. Lists networks, connects/reconnects, asks for
+# passphrases with fuzzel's password prompt, no argv leakage of secrets.
+set -uo pipefail
+
+log() { notify-send "Wi-Fi" "$*" 2>/dev/null || true; }
+die() { notify-send "Wi-Fi" "Error: $*" 2>/dev/null || true; exit 1; }
+
+command -v nmcli >/dev/null || die "NetworkManager (nmcli) not found"
+command -v fuzzel >/dev/null || die "fuzzel not found"
+
+IFACE="$(nmcli -t -f DEVICE,TYPE device | awk -F: '$2=="wifi"{print $1; exit}')"
+if [[ -z "${IFACE}" ]]; then
+    die "No Wi-Fi interface found"
+fi
+
+radio="$(nmcli radio wifi)"
+if [[ "$radio" != "enabled" ]]; then
+    choice=$(printf 'Turn Wi-Fi on\nQuit' | fuzzel --dmenu -p 'Wi-Fi > ') || exit 0
+    case "$choice" in
+        "Turn Wi-Fi on") nmcli radio wifi on; sleep 2 ;;
+        *) exit 0 ;;
+    esac
+fi
+
+# Saved profiles (ssid -> 1)
+declare -A saved=()
+while IFS= read -r line; do
+    [[ -n "$line" ]] && saved["$line"]=1
+done < <(nmcli -t -f NAME connection show | sed 's/\\:/:/g')
+
+# Currently connected SSID
+current="$(nmcli -t -f active,ssid dev wifi | awk -F: '$1=="yes"{print $2; exit}')"
+
+# Scan (bounded time so the menu appears quickly even on flaky radios)
+nmcli device wifi rescan ifname "$IFACE" >/dev/null 2>&1 || true
+
+declare -A ssid_of_line
+menu=""
+while IFS=: read -r inuse ssid signal security; do
+    ssid="${ssid//\\:/:}"
+    [[ -z "$ssid" ]] && continue
+    if [[ "$inuse" == "*" ]]; then mark="*"; else mark=" "; fi
+    if [[ -n "${saved[$ssid]:-}" ]]; then known="•"; else known=" "; fi
+    if [[ -n "$security" && "$security" != "--" ]]; then lock=""; else lock=""; fi
+    line=$(printf '%s%s %s  %3s%%  %s' "$mark" "$lock" "$ssid" "$signal" "${security:-open}")
+    ssid_of_line["$line"]="$ssid"
+    menu+="$line"$'\n'
+done < <(nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list ifname "$IFACE" --rescan no | sort -t: -k3 -rn)
+
+menu+=$'󰑐  Rescan\n'
+menu+=$'󰤭  Turn Wi-Fi off\n'
+menu+=$'󰒍  Open nmtui (advanced)'
+
+choice="$(printf '%s' "$menu" | fuzzel --dmenu -p 'Wi-Fi > ')" || exit 0
+
+case "$choice" in
+    "󰑐  Rescan")
+        nmcli device wifi rescan ifname "$IFACE" >/dev/null 2>&1
+        exec "$0"
+        ;;
+    "󰤭  Turn Wi-Fi off")
+        nmcli radio wifi off
+        log "Wi-Fi radio off"
+        exit 0
+        ;;
+    "󰒍  Open nmtui (advanced)")
+        exec alacritty -e nmtui
+        ;;
+esac
+
+ssid="${ssid_of_line[$choice]:-}"
+[[ -z "$ssid" ]] && die "Could not parse selection"
+
+# Already have a saved profile? Just bring it up.
+if [[ -n "${saved[$ssid]:-}" ]]; then
+    nmcli connection up id "$ssid" ifname "$IFACE" && log "Connected to $ssid" || die "Failed to connect to $ssid"
+    exit 0
+fi
+
+# Need credentials?
+sec="$(nmcli -t -f SECURITY device wifi list ifname "$IFACE" --rescan no | awk -F: -v s="$ssid" '$2==s {print $NF; exit}')"
+
+if [[ -z "$sec" || "$sec" == "--" ]]; then
+    nmcli device wifi connect "$ssid" ifname "$IFACE" && log "Connected to $ssid" || die "Failed to connect to $ssid"
+    exit 0
+fi
+
+if fuzzel --help 2>&1 | grep -q -- '--password'; then
+    pass="$(fuzzel --dmenu --password -p "Passphrase for $ssid > ")" || exit 0
+    [[ -z "$pass" ]] && exit 0
+else
+    # Older fuzzel without --password: hand off to nmtui's connect UI
+    exec alacritty -e nmtui-connect "$ssid"
+fi
+
+# Create the profile, then set the secret via `nmcli connection edit` on stdin
+# so the passphrase never appears in argv (ps) or shell history.
+if ! nmcli connection add type wifi ifname "$IFACE" con-name "$ssid" ssid "$ssid" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "placeholder" >/dev/null; then
+    die "Could not create profile for $ssid"
+fi
+# Replace placeholder with real secret via stdin script
+printf 'set wifi-sec.psk %s\nsave\nquit\n' "$pass" | nmcli connection edit "$ssid" >/dev/null || {
+    nmcli connection delete "$ssid" >/dev/null 2>&1
+    die "Could not store passphrase"
+}
+nmcli connection up "$ssid" ifname "$IFACE" && log "Connected to $ssid" || die "Failed to connect to $ssid"

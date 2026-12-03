@@ -49,8 +49,8 @@
     "format-ethernet": "ETH {ifname}",
     "format-linked": "NET {ifname}",
     "format-disconnected": "NET offline",
-    "tooltip-format": "{ifname}: {ipaddr}/{cidr}\nLeft click: nmtui\nRight click: link status",
-    "on-click": "alacritty -e nmtui",
+    "tooltip-format": "{ifname}: {ipaddr}/{cidr}\nLeft click: Wi-Fi picker\nRight click: link status",
+    "on-click": "$HOME/.local/bin/samos-wifi",
     "on-click-right": "alacritty -e bash -c 'nmcli dev status; echo; nmcli con show --active; echo; read -rp \"Press enter to close\"'"
   },
   "pulseaudio": {
