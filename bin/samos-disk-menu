@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+choice=$(printf 'Open File Manager\nDisk Usage (df -h)\nBlock Devices (lsblk)\nDisk Health (SMART)\nBtrfs Snapshots / Rollback' | fuzzel --dmenu -p 'Disks > ') || exit 0
+case "$choice" in
+  "Open File Manager") exec thunar / ;;
+  "Disk Usage (df -h)") exec alacritty -e bash -c 'df -h; echo; read -rp "Press enter to close"' ;;
+  "Block Devices (lsblk)") exec alacritty -e bash -c 'lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT; echo; read -rp "Press enter to close"' ;;
+  "Disk Health (SMART)") exec alacritty -e bash -c 'if command -v smartctl >/dev/null; then for d in /dev/nvme*n1 /dev/sd? /dev/vd?; do [ -e "$d" ] || continue; sudo smartctl -H "$d"; echo; done; else echo "smartmontools not installed"; fi; read -rp "Press enter to close"' ;;
+  "Btrfs Snapshots / Rollback") exec "$HOME/.local/bin/samos-rollback" ;;
+esac

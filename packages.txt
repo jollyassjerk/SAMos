@@ -82,3 +82,5 @@ lsof
 strace
 pciutils
 usbutils
+thunar
+pavucontrol

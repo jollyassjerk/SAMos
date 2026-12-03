@@ -1,44 +1,67 @@
 * {
   font-family: "JetBrainsMono Nerd Font", monospace;
-  font-size: 12px;
-  border-radius: 0;
+  font-size: 13px;
+  min-height: 0;
 }
 
 window#waybar {
-  background: rgba(9, 11, 16, 0.94);
-  border-bottom: 1px solid #33ff33;
-  color: #33ff33;
+  background: rgba(13, 17, 23, 0.92);
+  border-bottom: 1px solid rgba(51, 255, 51, 0.35);
+  color: #c9d1d9;
+}
+
+tooltip {
+  background: rgba(13, 17, 23, 0.96);
+  border: 1px solid #33ff33;
+  border-radius: 8px;
+  padding: 6px 12px;
+  color: #e6f1e6;
+  font-size: 12px;
+}
+
+tooltip label {
+  color: #e6f1e6;
 }
 
 #custom-os {
-  padding: 0 12px;
+  margin: 4px 2px 4px 6px;
+  padding: 0 14px;
   background: #33ff33;
-  color: #090b10;
+  color: #0d1117;
   font-weight: bold;
+  border-radius: 8px;
 }
 
 #workspaces button {
-  padding: 0 8px;
+  padding: 0 9px;
+  margin: 4px 2px;
   color: #8b949e;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
   border: none;
+  transition: all 0.15s ease;
+}
+
+#workspaces button:hover {
+  background: rgba(51, 255, 51, 0.18);
+  color: #e6f1e6;
+  box-shadow: none;
 }
 
 #workspaces button.focused {
   background: #33ff33;
-  color: #090b10;
+  color: #0d1117;
   font-weight: bold;
 }
 
-#workspaces button:hover {
-  background: #1b5e20;
-  color: #ffffff;
-  box-shadow: none;
+#workspaces button.urgent {
+  background: #ff5555;
+  color: #0d1117;
 }
 
 #window {
   padding: 0 12px;
-  color: #c9d1d9;
+  color: #8b949e;
 }
 
 #clock,
@@ -49,13 +72,40 @@ window#waybar {
 #disk,
 #battery,
 #tray {
-  padding: 0 9px;
+  padding: 0 12px;
+  margin: 4px 2px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  color: #c9d1d9;
+  transition: all 0.15s ease;
+}
+
+#clock:hover,
+#network:hover,
+#pulseaudio:hover,
+#cpu:hover,
+#memory:hover,
+#disk:hover,
+#battery:hover {
+  background: rgba(51, 255, 51, 0.12);
+  color: #33ff33;
+}
+
+#clock {
+  font-weight: bold;
+  color: #e6f1e6;
+}
+
+#tray {
+  margin-right: 6px;
 }
 
 #battery.warning {
+  background: rgba(241, 250, 140, 0.15);
   color: #f1fa8c;
 }
 
 #battery.critical {
+  background: rgba(255, 85, 85, 0.2);
   color: #ff5555;
 }
