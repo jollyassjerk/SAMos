@@ -85,3 +85,9 @@ usbutils
 thunar
 pavucontrol
 wtype
+cmatrix
+asciiquarium
+lolcat
+cava
+yt-dlp
+mpv
