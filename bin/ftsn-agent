@@ -23,7 +23,7 @@ elif [[ -x "$HOME/.local/share/hermes/venv/bin/hermes" ]]; then
     exec "$HOME/.local/share/hermes/venv/bin/hermes"
 else
     echo "[*] Hermes not installed yet. Installing via official installer..."
-    H="://githubusercontent.com"
+    H="raw.githubusercontent.com"
     P="NousResearch/hermes-agent/main/scripts/install.sh"
     curl -fsSL "https://${H}/${P}" | bash
     exec "$HOME/.local/bin/hermes"
