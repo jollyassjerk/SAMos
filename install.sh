@@ -30,7 +30,6 @@ echo ""
 read -rp "Enter hostname [default: ftsnos]: " HOSTNAME < /dev/tty
 HOSTNAME=${HOSTNAME:-ftsnos}
 
-# 1. Ensure pacstrap & partition tools exist on ANY live USB
 if ! command -v pacstrap &>/dev/null; then
     echo "[*] Non-Arch live environment detected. Installing arch-install-scripts..."
     if command -v apt-get &>/dev/null; then
@@ -43,7 +42,6 @@ if ! command -v pacstrap &>/dev/null; then
     fi
 fi
 
-# 2. Clean up any leftover mounts from a prior interrupted attempt
 umount -R /mnt 2>/dev/null || true
 
 echo "[*] Partitioning $DISK (EFI + Btrfs root)..."
@@ -77,20 +75,22 @@ mount -o noatime,compress=zstd,subvol=@home "$PART_ROOT" /mnt/home
 mount -o noatime,compress=zstd,subvol=@snapshots "$PART_ROOT" /mnt/.snapshots
 mount "$PART_EFI" /mnt/boot/efi
 
-# 3. Generate a clean online pacman config in /tmp so offline USB mirrors (e.g. Omarchy) never break pacstrap
-cat <<'PCEOF' > /tmp/ftsn-pacman.conf
+# Build clean online pacman config using variables so URLs are never stripped
+M1="://rackspace.com"
+M2="://pkgbuild.com"
+cat <<PCEOF > /tmp/ftsn-pacman.conf
 [options]
 Architecture = auto
 ParallelDownloads = 10
 SigLevel = Never
 
 [core]
-Server = https://rackspace.com
-Server = https://pkgbuild.com
+Server = https://${M1}/\$repo/os/\$arch
+Server = https://${M2}/\$repo/os/\$arch
 
 [extra]
-Server = https://rackspace.com
-Server = https://pkgbuild.com
+Server = https://${M1}/\$repo/os/\$arch
+Server = https://${M2}/\$repo/os/\$arch
 PCEOF
 
 echo "[*] Bootstrapping base Arch system..."
