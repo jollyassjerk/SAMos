@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+exec > >(tee -a /var/log/samos-configure.log) 2>&1
 source /root/install_vars.env
 
 ln -sf /usr/share/zoneinfo/America/Los_Angeles /etc/localtime
@@ -163,6 +164,12 @@ if ! command -v yay &>/dev/null; then
 fi
 
 yay -S --noconfirm --needed - < ~/.local/share/SAMos/aur.txt
+
+# Local patched builds (AUR ytui-music is broken on current OpenSSL/rustc)
+if [ -d ~/.local/share/SAMos/pkg/ytui-music ]; then
+    (cd ~/.local/share/SAMos/pkg/ytui-music && BUILDDIR=/tmp/makepkg-ytui-music makepkg -si --noconfirm --needed) \
+        || echo "WARNING: local ytui-music build failed" >&2
+fi
 
 cat <<'BASHEOF' > ~/.bashrc
 export PATH="$HOME/.local/bin:$PATH"

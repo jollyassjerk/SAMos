@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Display panel: brightness control in a TUI (runs inside samos-panel).
+set -euo pipefail
+
+command -v brightnessctl >/dev/null || { echo "brightnessctl not installed"; read -r _; exit 1; }
+command -v dialog >/dev/null || { echo "dialog not installed"; read -r _; exit 1; }
+
+cur=$(brightnessctl get)
+max=$(brightnessctl max)
+pct=$(( cur * 100 / max ))
+
+new=$(dialog --stdout --title "Display" --rangebox "Brightness\nArrow keys +/- 1%  |  Enter to apply  |  Esc to cancel" 10 60 "$pct" 0 100) || exit 0
+[[ -n "$new" ]] && brightnessctl set "${new}%" >/dev/null

@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
+mkdir -p "$HOME/.local/state/samos"
+exec > >(tee -a "$HOME/.local/state/samos/samos-update.log") 2>&1
 cd ~/.local/share/SAMos
 git fetch origin
 git reset --hard origin/main
 sudo pacman -S --noconfirm --needed - < packages.txt
 yay -S --noconfirm --needed - < aur.txt
+
+# Local patched builds (AUR ytui-music is broken on current OpenSSL/rustc)
+if command -v makepkg >/dev/null && [ -d "$HOME/.local/share/SAMos/pkg/ytui-music" ]; then
+    (cd "$HOME/.local/share/SAMos/pkg/ytui-music" && BUILDDIR=/tmp/makepkg-ytui-music makepkg -si --noconfirm --needed) \
+        || echo "WARNING: local ytui-music build failed (see log)" >&2
+fi
 cp -r bin/* ~/.local/bin/
 chmod +x ~/.local/bin/*
 cp -r config/* ~/.config/

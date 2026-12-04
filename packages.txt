@@ -54,6 +54,12 @@ system-config-printer
 nss-mdns
 avahi
 btop
+ncdu
+impala
+bluetui
+wiremix
+jolt
+dialog
 fastfetch
 eza
 bat

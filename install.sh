@@ -3,6 +3,12 @@ set -euo pipefail
 
 REPO_URL="${SAMOS_REPO:-${FTSN_REPO:-https://github.com/jollyassjerk/SAMos.git}}"
 
+# Log everything to the live session AND copy into the installed system on exit,
+# so install failures are recoverable after reboot.
+LOG=/tmp/samos-install.log
+exec > >(tee -a "$LOG") 2>&1
+trap 'cp "$LOG" /mnt/var/log/samos-install.log 2>/dev/null || true' EXIT
+
 echo "=========================================="
 echo '   ____    _    __  __   ___    ____  '
 echo '  / ___|  / \  |  \/  | / _ \  / ___| '

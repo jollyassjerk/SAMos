@@ -1,0 +1,42 @@
+# Local fork of the AUR ytui-music build.
+# Why this exists instead of using AUR:
+#   1. Upstream's Cargo.lock pins openssl-sys 0.9.75, which does not know
+#      about OpenSSL 4.x (build panics with "a different version of
+#      OpenSSL was found"). `cargo update -p openssl-sys -p openssl`
+#      pulls compatible versions within semver.
+#   2. Upstream does `&mut (*state_ptr).field`, which rustc >= 1.8x rejects
+#      (implicit autoref of a raw-pointer dereference is now a hard error).
+#      The sed below rewrites it to `(&mut *state_ptr).field`.
+pkgname=ytui-music
+pkgver=2.0.0rc1
+pkgrel=1
+pkgdesc="Youtube client in terminal for music (lightweight youtube client), patched for OpenSSL 4 / current rustc"
+arch=('x86_64')
+url="https://github.com/sudipghimire533/ytui-music"
+license=('GPL2')
+provides=(ytui-music)
+conflicts=(ytui-music ytui-music-bin ytui-music-git)
+depends=("mpv" "youtube-dl" "sqlite")
+makedepends=('cargo' 'tar')
+source=("https://github.com/sudipghimire533/ytui-music/archive/refs/tags/main.tar.gz")
+sha256sums=("f7718ab8d9f24b63bb9b69e92619afd056c4e4e55152eacdf8a4ec4ea22e6f78")
+options=("!buildflags")
+
+prepare() {
+    cd "ytui-music-main"
+    sed -i -E 's/\(\*state_ptr\)\./(\&mut *state_ptr)./g' front-end/src/ui/mod.rs
+}
+
+build() {
+    cd "ytui-music-main"
+    cargo update -p openssl-sys --precise 0.9.118
+    cargo update -p openssl --precise 0.10.82
+    cargo build --all --release
+}
+
+package() {
+    cd "ytui-music-main"
+    install -Dm755 "target/release/ytui_music" "$pkgdir/usr/bin/ytui-music"
+    install -Dm644 "README.md" "$pkgdir/usr/share/doc/${pkgname}/README.md"
+    install -Dm644 "LICENSE.txt" "$pkgdir/usr/share/licenses/${pkgname}/LICENSE.txt"
+}
