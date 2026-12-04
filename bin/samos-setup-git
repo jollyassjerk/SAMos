@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Interactive Git setup — commit identity + optional GitHub sign-in.
+# Opens from the first-run notification; safe to re-run any time.
+# Non-interactive: samos-setup-git --name "Jane" --email jane@example.com
+set -euo pipefail
+
+arg_name=""
+arg_email=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --name)  arg_name="${2:?}"; shift 2 ;;
+        --email) arg_email="${2:?}"; shift 2 ;;
+        -h|--help)
+            echo "Usage: samos-setup-git [--name NAME] [--email EMAIL]"
+            exit 0 ;;
+        *) echo "Unknown argument: $1" >&2; exit 2 ;;
+    esac
+done
+
+cur_name="$(git config --global user.name 2>/dev/null || true)"
+cur_email="$(git config --global user.email 2>/dev/null || true)"
+
+if [[ -n "$arg_name" || -n "$arg_email" ]]; then
+    new_name="${arg_name:-$cur_name}"
+    new_email="${arg_email:-$cur_email}"
+else
+    read -rp "Git name [${cur_name}]: " new_name
+    new_name="${new_name:-$cur_name}"
+    read -rp "Git email [${cur_email}]: " new_email
+    new_email="${new_email:-$cur_email}"
+fi
+
+[[ -z "$new_name" || -z "$new_email" ]] && { echo "Need both a name and an email." >&2; exit 1; }
+
+git config --global user.name "$new_name"
+git config --global user.email "$new_email"
+echo "Git identity set: $new_name <$new_email>"
+
+if command -v gh >/dev/null 2>&1; then
+    if gh auth status >/dev/null 2>&1; then
+        echo "GitHub CLI: already signed in."
+    elif [[ -n "$arg_name" || -n "$arg_email" ]]; then
+        echo "GitHub CLI: skipping sign-in (non-interactive mode). Run 'gh auth login' later."
+    else
+        echo
+        read -rp "Sign in to GitHub now? [Y/n] " yn
+        case "${yn,,}" in
+            n|no) echo "Skipped. Run 'gh auth login' any time." ;;
+            *) gh auth login ;;
+        esac
+    fi
+else
+    echo "GitHub CLI (github-cli) not installed; skipping GitHub sign-in."
+fi
+
+if [[ -z "$arg_name" && -z "$arg_email" ]]; then
+    echo
+    read -rp "Press Enter to close..."
+fi

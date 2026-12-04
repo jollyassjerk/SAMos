@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# SAMos first-run — Omarchy-style one-time welcome notifications.
+# Runs once (guarded by a marker file) via `exec` from the sway config.
+# Clickable notifications: left-click the body to act, thanks to mako actions.
+set -uo pipefail
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/samos"
+marker="$state_dir/first-run.done"
+[[ -f "$marker" ]] && exit 0
+mkdir -p "$state_dir"
+# Mark immediately so a crash or re-login can't re-spam the notifications.
+touch "$marker"
+
+BIN="$HOME/.local/bin"
+
+# Give sway/mako a moment to come up after login.
+sleep 4
+
+# 1) Wi-Fi — only nag when we have no connectivity (same idea as Omarchy).
+(
+    if ! ping -c1 -W2 1.1.1.1 >/dev/null 2>&1; then
+        action="$(notify-send --wait -u critical -a samos-first-run \
+            -A default="Setup Wi-Fi" \
+            "󰖩  Connect to Wi-Fi" \
+            "No internet connection.\nClick to open the Wi-Fi picker.")"
+        [[ "$action" == "default" ]] && "$BIN/samos-wifi"
+    fi
+) &
+
+# 2) Git identity + GitHub sign-in — only nag if something is missing.
+(
+    need_git=0
+    [[ -z "$(git config --global user.name 2>/dev/null)" ]] && need_git=1
+    [[ -z "$(git config --global user.email 2>/dev/null)" ]] && need_git=1
+    if command -v gh >/dev/null 2>&1 && ! gh auth status >/dev/null 2>&1; then
+        need_git=1
+    fi
+    if [[ "$need_git" == 1 ]]; then
+        action="$(notify-send --wait -u critical -a samos-first-run \
+            -A default="Setup Git" \
+            "󰊢  Set up Git" \
+            "No commit identity yet.\nClick to set your name, email, and GitHub sign-in.")"
+        [[ "$action" == "default" ]] && alacritty -e "$BIN/samos-setup-git"
+    fi
+) &
+
+# 3) Top keyboard combos — informational, always shown once.
+notify-send -u critical -a samos-first-run \
+    "  Learn Keybindings" \
+    "Super+Return terminal\nSuper+Space launcher\nSuper+Alt+Space SAMos menu\nSuper+A AI agent"
+
+# Don't wait on the click-waiters — let them linger in the background
+# until clicked/dismissed so session startup is never blocked.

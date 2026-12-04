@@ -19,6 +19,7 @@ client.unfocused        #22272e #0d1117 #8b949e #22272e #22272e
 
 # Autostart background daemons & keyring
 exec mako
+exec ~/.local/bin/samos-first-run
 exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 exec gnome-keyring-daemon --start --components=secrets
 

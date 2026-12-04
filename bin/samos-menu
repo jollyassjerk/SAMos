@@ -12,7 +12,7 @@ if [[ "${1:-}" == "--power" ]]; then
     exit 0
 fi
 
-MENU="󰊯  Chrome Profiles\n󰒓  Hermes Agent Shell\n󰚰  Update SAMos\n🩺  System Doctor\n󰕌  Btrfs Rollback Manager\n󰐪  Printer Setup\n󰖟  Network Manager\n󰐥  Power Menu"
+MENU="󰊯  Chrome Profiles\n󰒓  Hermes Agent Shell\n󰚰  Update SAMos\n🩺  System Doctor\n󰕌  Btrfs Rollback Manager\n󰊢  Setup Git\n󰐪  Printer Setup\n󰖟  Network Manager\n󰐥  Power Menu"
 # Only offered inside the live ISO (install-samos exists there)
 if [[ -x /usr/local/bin/install-samos ]]; then
     MENU="    Install SAMos to Disk\n${MENU}"
@@ -27,6 +27,7 @@ case "$choice" in
     *"Update SAMos"*) alacritty -e ~/.local/bin/samos-update ;;
     *"System Doctor"*) alacritty -e bash -lc '~/.local/bin/samos-doctor; read -rp "Press Enter to close..."' ;;
     *"Rollback Manager"*) alacritty -e ~/.local/bin/samos-rollback ;;
+    *"Setup Git"*) alacritty -e ~/.local/bin/samos-setup-git ;;
     *"Printer Setup"*) system-config-printer ;;
     *"Network Manager"*) alacritty -e nmtui ;;
     *"Power Menu"*) exec "$HOME/.local/bin/samos-menu" --power ;;
