@@ -1,0 +1,74 @@
+name: Build ISO
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing version tag to attach the ISO to (e.g. v1.3.0). Leave empty to create a draft build without publishing.'
+        required: false
+        type: string
+
+permissions:
+  contents: write   # create/update releases and upload assets
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
+
+    steps:
+      - name: Install build dependencies
+        run: pacman -Syu --noconfirm --needed archiso git sudo
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build ISO
+        run: |
+          chmod +x build-iso.sh
+          ./build-iso.sh
+          ls -lh out/
+
+      - name: Name the ISO deterministically
+        id: iso
+        shell: bash
+        run: |
+          src=$(ls out/*.iso | head -n1)
+          tag="${{ github.event.inputs.tag }}"
+          if [ -z "$tag" ]; then tag="${GITHUB_REF_NAME}"; fi
+          if ! echo "$tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+'; then
+            tag="dev-${GITHUB_SHA::7}"
+          fi
+          dest="out/SAMos-${tag}-x86_64.iso"
+          mv "$src" "$dest"
+          cd out && sha256sum "$(basename "$dest")" > "$(basename "$dest").sha256"
+          echo "iso=$dest" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to release (versioned tags)
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.iso.outputs.tag }}
+          name: SAMos ${{ steps.iso.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            ${{ steps.iso.outputs.iso }}
+            ${{ steps.iso.outputs.iso }}.sha256
+
+      - name: Upload as workflow artifact (dry runs / non-tag builds)
+        if: ${{ !(startsWith(github.ref, 'refs/tags/') || github.event.inputs.tag != '') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: samos-iso-${{ github.sha }}
+          path: |
+            ${{ steps.iso.outputs.iso }}
+            ${{ steps.iso.outputs.iso }}.sha256
+          retention-days: 14

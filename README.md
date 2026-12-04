@@ -20,3 +20,11 @@ curl -fsSL https://raw.githubusercontent.com/jollyassjerk/SAMos/main/install.sh 
 - `Super + F` — Toggle fullscreen
 - `Super + 1..9` — Switch workspaces
 - `Super + Shift + 1..9` — Move window to workspace
+
+## Releases / ISO builds
+
+Prebuilt bootable ISOs are attached to GitHub Releases.
+
+- Cut a release: `git tag vX.Y.Z && git push origin vX.Y.Z`. A GitHub Action (`.github/workflows/iso.yml`) builds the ISO on an Arch container and attaches `SAMos-vX.Y.Z-x86_64.iso` plus a `.sha256` to the release.
+- Manual build: Actions tab -> "Build ISO" -> Run workflow (optionally against an existing tag); artifacts kept 14 days.
+- Build locally with `sudo ./build-iso.sh` (needs archiso; output in `out/`).
