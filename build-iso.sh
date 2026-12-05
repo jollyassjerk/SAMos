@@ -10,7 +10,7 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="/var/tmp/samos-iso-build"
 OUT_DIR="${REPO_DIR}/out"
 
-pacman -S --noconfirm --needed archiso git linux-headers base-devel curl unzip
+pacman -S --noconfirm --needed archiso git linux-headers base-devel curl unzip libdrm
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/work" "$OUT_DIR"
