@@ -29,6 +29,7 @@ for_window [app_id="samos-panel-.*"] floating enable, resize set 960 px 620 px, 
 
 # Autostart background daemons & keyring
 exec mako
+exec kanshi
 exec ~/.local/bin/samos-first-run
 exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 exec gnome-keyring-daemon --start --components=secrets

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# SAMos display switcher — mirror / extend / single-output modes (sway).
+# Used from the SAMos menu. Requires: swaymsg, jq, fuzzel.
+set -euo pipefail
+
+if ! command -v swaymsg >/dev/null || ! command -v jq >/dev/null; then
+    notify-send "Displays" "swaymsg or jq not found"
+    exit 1
+fi
+
+mapfile -t outputs < <(swaymsg -t get_outputs | jq -r '.[] | select(.active == true) | .name')
+if [[ ${#outputs[@]} -eq 0 ]]; then
+    notify-send "Displays" "No active outputs"
+    exit 1
+fi
+
+width_of() {
+    swaymsg -t get_outputs | jq -r --arg n "$1" '.[] | select(.name == $n) | .current_mode.width'
+}
+
+menu=" Mirror all displays
+  Extend left to right"
+for o in "${outputs[@]}"; do
+    menu+=$'\n'" Only ${o}"
+done
+menu+=$'\n Restore (enable all, preferred modes)'
+
+choice="$(printf '%s' "$menu" | fuzzel --dmenu -p 'Displays > ')" || exit 0
+
+case "$choice" in
+    *Mirror*)
+        for o in "${outputs[@]}"; do
+            swaymsg output "$o" enable mode preferred position 0 0 >/dev/null
+        done
+        notify-send "Displays" "Mirrored on all outputs"
+        ;;
+    *Extend*)
+        x=0
+        for o in "${outputs[@]}"; do
+            swaymsg output "$o" enable position "$x" 0 >/dev/null
+            x=$((x + $(width_of "$o")))
+        done
+        notify-send "Displays" "Extended left to right"
+        ;;
+    " Only "*)
+        keep="${choice# Only }"
+        for o in "${outputs[@]}"; do
+            if [[ "$o" == "$keep" ]]; then
+                swaymsg output "$o" enable position 0 0 >/dev/null
+            else
+                swaymsg output "$o" disable >/dev/null
+            fi
+        done
+        notify-send "Displays" "Only $keep enabled"
+        ;;
+    *Restore*)
+        for o in "${outputs[@]}"; do
+            swaymsg output "$o" enable mode preferred position 0 0 >/dev/null
+        done
+        notify-send "Displays" "All outputs restored"
+        ;;
+esac

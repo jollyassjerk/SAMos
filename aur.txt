@@ -3,3 +3,5 @@ visual-studio-code-bin
 voxtype-bin
 tty-clock
 cbonsai
+evdi-dkms
+displaylink

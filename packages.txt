@@ -60,6 +60,7 @@ bluetui
 wiremix
 jolt
 dialog
+kanshi
 fastfetch
 eza
 bat

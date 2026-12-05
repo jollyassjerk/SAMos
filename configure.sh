@@ -25,7 +25,7 @@ pacman -Syu --noconfirm --needed - < /root/SAMos/packages.txt
 # System-level SAMos Branding
 cat <<'EOF' > /etc/os-release
 NAME="SAMos"
-PRETTY_NAME="SAMos 1.2 (Bebop)"
+PRETTY_NAME="SAMos 1.3.1 (Bebop)"
 ID=samos
 ID_LIKE=arch
 BUILD_ID=rolling
@@ -42,7 +42,7 @@ cat <<'EOF' > /etc/issue
   / ___|  / \  |  \/  | / _ \  / ___|
   \\___ \ / _ \ | |\/| || | | | \\___ \
    ___) / ___ \| |  | || |_| |  ___) |
-  |____/_/   \_\_|  |_| \\___/  |____/  v1.2 (Bebop)
+  |____/_/   \_\_|  |_| \\___/  |____/  v1.3.1 (Bebop)
 \e[0;32m
  [AUTHORIZED ACCESS ONLY // KERNEL \\r // TTY \\l]
 \e[0m

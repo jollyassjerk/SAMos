@@ -15,7 +15,7 @@ echo '  / ___|  / \  |  \/  | / _ \  / ___| '
 echo '  \___ \ / _ \ | |\/| || | | | \___ \ '
 echo '   ___) / ___ \| |  | || |_| |  ___) |'
 echo '  |____/_/   \_\_|  |_| \___/  |____/ '
-echo "     SAMos v1.3 UNIVERSAL NET-BOOTSTRAPPER"
+echo "     SAMos v1.3.1 UNIVERSAL NET-BOOTSTRAPPER"
 echo "=========================================="
 
 if [[ $EUID -ne 0 ]]; then
@@ -122,6 +122,6 @@ arch-chroot /mnt /root/SAMos/configure.sh
 
 rm -f /mnt/root/install_vars.env /tmp/samos-pacman.conf
 umount -R /mnt
-echo "[+] SAMos v1.3 installation complete! Rebooting in 5 seconds..."
+echo "[+] SAMos v1.3.1 installation complete! Rebooting in 5 seconds..."
 sleep 5
 reboot

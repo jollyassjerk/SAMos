@@ -1,5 +1,5 @@
 pkgname=samos-core
-pkgver=1.1.0
+pkgver=1.3.1
 pkgrel=1
 pkgdesc="SAMos Core System Branding, CLI Suite, and Hardened Defaults"
 arch=('any')

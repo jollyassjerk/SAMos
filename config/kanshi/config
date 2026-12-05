@@ -1,0 +1,5 @@
+# Mirror every connected output on the same mode at position 0,0.
+# (kanshi keeps outputs in sync on hotplug; use samos-displays to change layout)
+profile mirror {
+    ...output * mode preferred position 0,0
+}
