@@ -33,6 +33,13 @@ cd SAMos
 sudo ./flash-iso.sh            # or: sudo ./flash-iso.sh /dev/sdb
 ```
 
+Or without cloning — pipe the flasher straight from GitHub (reads prompts from your terminal, not the pipe):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jollyassjerk/SAMos/main/flash-iso.sh | sudo bash
+# or non-interactively:  curl -fsSL https://raw.githubusercontent.com/jollyassjerk/SAMos/main/flash-iso.sh | sudo bash -s -- /dev/sdb
+```
+
 Or manually:
 
 ```bash

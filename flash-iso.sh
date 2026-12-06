@@ -13,6 +13,15 @@ if [[ $EUID -ne 0 ]]; then
     exit 1
 fi
 
+# When piped from curl (curl ... | sudo bash), stdin is the pipe — take prompts
+# from the controlling terminal instead so the script still works interactively.
+if [[ ! -t 0 ]]; then
+    if [[ -r /dev/tty ]]; then exec < /dev/tty; else
+        echo "No terminal available for prompts; pass the device as an argument: sudo $0 /dev/sdX" >&2
+        exit 1
+    fi
+fi
+
 REPO="jollyassjerk/SAMos"
 API="https://api.github.com/repos/${REPO}/releases/latest"
 DEST_DIR="${PWD}"
