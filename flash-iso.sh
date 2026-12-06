@@ -42,22 +42,70 @@ curl -fsSL -o "$ISO_NAME.sha256" "$SHA_URL"
 echo "[+] Verifying checksum..."
 sha256sum -c "$ISO_NAME.sha256"
 
+is_removable() {
+    # $1 = device path; accept it as a USB stick / removable disk with real media
+    local dev="$1" tran rm size
+    tran="$(lsblk -dn -o TRAN "$dev" 2>/dev/null || true)"
+    rm="$(lsblk -dn -o RM "$dev" 2>/dev/null || true)"
+    size="$(lsblk -dn -b -o SIZE "$dev" 2>/dev/null || echo 0)"
+    [[ "$size" =~ ^[0-9]+$ ]] && [[ "$size" -gt 0 ]] || return 1
+    [[ "$tran" == "usb" || "$rm" == "1" ]]
+}
+
 if [[ -z "$DEST" ]]; then
     echo
-    echo "Removable block devices on this machine:"
-    lsblk -d -o NAME,SIZE,RM,MODEL | awk 'NR==1 || $3=="1"'
-    read -rp "Target device (e.g. /dev/sdb): " DEST < /dev/tty
+    echo "Removable / USB disks on this machine:"
+    mapfile -t CANDS < <(lsblk -dn -b -o NAME,SIZE,TRAN,RM | awk '($3=="usb" || $4=="1") && $2 > 0 { print "/dev/"$1 }')
+    if [[ ${#CANDS[@]} -eq 0 ]]; then
+        echo "None found — plug in the USB drive and try again." >&2
+        exit 1
+    fi
+    i=1
+    for d in "${CANDS[@]}"; do
+        printf "  %d) %s\n" "$i" "$(lsblk -dn -o SIZE,TRAN,MODEL "$d" | sed 's/^ *//')"
+        lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINT "$d" | sed 's/^/     /'
+        i=$((i + 1))
+    done
+    read -rp "Number to use, or device path (e.g. /dev/sdb): " PICK < /dev/tty
+    if [[ "$PICK" =~ ^[0-9]+$ ]]; then
+        DEST="${CANDS[$((PICK - 1))]:-}"
+        [[ -n "$DEST" ]] || { echo "Invalid selection." >&2; exit 1; }
+    else
+        DEST="$PICK"
+    fi
 fi
 
 [[ -b "$DEST" ]] || { echo "Not a block device: $DEST" >&2; exit 1; }
-RM="$(lsblk -dn -o RM "$DEST")"
-[[ "$RM" == "1" ]] || { echo "$DEST does not look removable (RM=$RM). Refusing to flash." >&2; exit 1; }
+is_removable "$DEST" || { echo "$DEST doesn't look like a removable USB disk (empty reader or fixed disk). Refusing to flash." >&2; exit 1; }
 
-# Refuse if any partition of $DEST is mounted
-if lsblk -no MOUNTPOINT "$DEST" | grep -qE '\S'; then
-    echo "$DEST (or a partition of it) is mounted. Unmount it first:" >&2
-    lsblk -f "$DEST" >&2
-    exit 1
+# Offer to unmount anything on it
+list_mounts() {
+    while read -r part; do
+        findmnt -rn -o TARGET --source "$part" 2>/dev/null || true
+    done < <(lsblk -lnpo NAME "$DEST")
+}
+MOUNTS="$(list_mounts)"
+if [[ -n "$MOUNTS" ]]; then
+    echo "These mountpoints are active:"
+    echo "$MOUNTS"
+    read -rp "Unmount them now and continue? [Y/n] " UN < /dev/tty
+    if [[ "${UN,,}" == "n"* ]]; then
+        echo "Aborted — drive left as-is." >&2
+        exit 1
+    fi
+    for attempt in 1 2 3 4 5; do
+        remaining="$(list_mounts)"
+        [[ -z "$remaining" ]] && break
+        progress=0
+        while IFS= read -r mp; do
+            [[ -z "$mp" ]] && continue
+            if umount "$mp"; then
+                echo "[+] Unmounted $mp"
+                progress=1
+            fi
+        done <<< "$remaining"
+        [[ "$progress" == 1 ]] || { echo "Could not unmount: $remaining — aborting." >&2; exit 1; }
+    done
 fi
 
 SIZE="$(lsblk -dn -o SIZE "$DEST")"
