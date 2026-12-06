@@ -37,13 +37,17 @@ current="$(nmcli -t -f active,ssid dev wifi | awk -F: '$1=="yes"{print $2; exit}
 nmcli device wifi rescan ifname "$IFACE" >/dev/null 2>&1 || true
 
 declare -A ssid_of_line
-menu=""
-while IFS=: read -r inuse ssid signal security; do
-    ssid="${ssid//\\:/:}"
+declare -A sec_of_ssid
+while IFS= read -r rawline; do
+    # Unescape nmcli's '\\' -> placeholder, then split on ':'
+    line=$(printf '%s' "$rawline" | sed -e 's/\\\\/\x02/g' -e 's/\\:/\x01/g')
+    IFS=: read -r inuse ssid signal security <<< "$line" || continue
+    ssid=$(printf '%s' "$ssid" | sed -e 's/\x02/\\/g' -e 's/\x01/:/g')
     [[ -z "$ssid" ]] && continue
+    sec_of_ssid["$ssid"]="$security"
     if [[ "$inuse" == "*" ]]; then mark="*"; else mark=" "; fi
     if [[ -n "${saved[$ssid]:-}" ]]; then known="•"; else known=" "; fi
-    if [[ -n "$security" && "$security" != "--" ]]; then lock=""; else lock=""; fi
+    if [[ -n "$security" && "$security" != "--" ]]; then lock=""; else lock=""; fi
     line=$(printf '%s%s %s  %3s%%  %s' "$mark" "$lock" "$ssid" "$signal" "${security:-open}")
     ssid_of_line["$line"]="$ssid"
     menu+="$line"$'\n'
@@ -79,8 +83,8 @@ if [[ -n "${saved[$ssid]:-}" ]]; then
     exit 0
 fi
 
-# Need credentials?
-sec="$(nmcli -t -f SECURITY device wifi list ifname "$IFACE" --rescan no | awk -F: -v s="$ssid" '$2==s {print $NF; exit}')"
+# Need credentials? (security type was captured while building the menu)
+sec="${sec_of_ssid[$ssid]:-}"
 
 if [[ -z "$sec" || "$sec" == "--" ]]; then
     nmcli device wifi connect "$ssid" ifname "$IFACE" && log "Connected to $ssid" || die "Failed to connect to $ssid"
