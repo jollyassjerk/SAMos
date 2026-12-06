@@ -13,14 +13,8 @@ if [[ $EUID -ne 0 ]]; then
     exit 1
 fi
 
-# When piped from curl (curl ... | sudo bash), stdin is the pipe — take prompts
-# from the controlling terminal instead so the script still works interactively.
-if [[ ! -t 0 ]]; then
-    if [[ -r /dev/tty ]]; then exec < /dev/tty; else
-        echo "No terminal available for prompts; pass the device as an argument: sudo $0 /dev/sdX" >&2
-        exit 1
-    fi
-fi
+# Note: prompts read from /dev/tty so the script works when piped from curl
+# (curl ... | sudo bash); fd 0 stays the pipe for the script body itself.
 
 REPO="jollyassjerk/SAMos"
 API="https://api.github.com/repos/${REPO}/releases/latest"
@@ -52,7 +46,7 @@ if [[ -z "$DEST" ]]; then
     echo
     echo "Removable block devices on this machine:"
     lsblk -d -o NAME,SIZE,RM,MODEL | awk 'NR==1 || $3=="1"'
-    read -rp "Target device (e.g. /dev/sdb): " DEST
+    read -rp "Target device (e.g. /dev/sdb): " DEST < /dev/tty
 fi
 
 [[ -b "$DEST" ]] || { echo "Not a block device: $DEST" >&2; exit 1; }
@@ -69,7 +63,7 @@ fi
 SIZE="$(lsblk -dn -o SIZE "$DEST")"
 echo
 echo "About to ERASE EVERYTHING on $DEST (${SIZE}) and write $ISO_NAME to it."
-read -rp "Type the device name ($DEST) to continue: " CONFIRM
+read -rp "Type the device name ($DEST) to continue: " CONFIRM < /dev/tty
 [[ "$CONFIRM" == "$DEST" ]] || { echo "Aborted."; exit 1; }
 
 echo "[+] Wiping signatures and writing ISO..."
