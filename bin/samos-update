@@ -32,6 +32,10 @@ SOCK=$(ls /run/user/$(id -u)/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
 if [[ -n "$SOCK" ]]; then
     SWAYSOCK="$SOCK" swaymsg reload || true
 fi
+# Polkit: let active local sessions manage NetworkManager (single-user desktop)
+sudo install -Dm644 "$HOME/.local/share/SAMos/system/etc/polkit-1/rules.d/49-samos-networkmanager.rules" \
+    /etc/polkit-1/rules.d/49-samos-networkmanager.rules
+
 # Sync system-wide chrome extension + wrapper (needs root; same sudo window as pacman)
 sudo mkdir -p /usr/share/samos/chrome-extensions
 sudo rm -rf /usr/share/samos/chrome-extensions/adskipper

@@ -49,7 +49,9 @@
     "format-ethernet": "ETH {ifname}",
     "format-linked": "NET {ifname}",
     "format-disconnected": "NET offline",
-    "tooltip-format": "{ifname}: {ipaddr}/{cidr}\nLeft click: impala panel\nRight click: link status",
+    "tooltip-format": "{essid}{ifname}: {ipaddr}/{cidr}\nSignal: {signalStrength}% ({signaldBm} dBm) @ {frequency} GHz\nLeft click: Wi-Fi panel\nRight click: link status",
+    "tooltip-format-ethernet": "{ifname}: {ipaddr}/{cidr}\nLeft click: network panel\nRight click: link status",
+    "tooltip-format-disconnected": "No network connection\nLeft click: network panel",
     "on-click": "$HOME/.local/bin/samos-panel wifi impala",
     "on-click-right": "alacritty -e bash -c 'nmcli dev status; echo; nmcli con show --active; echo; read -rp \"Press enter to close\"'"
   },

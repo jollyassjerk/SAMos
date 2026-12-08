@@ -1,4 +1,4 @@
-# SAMos 1.3.1 (Bebop)
+# SAMos 1.4.0 (Bebop)
 
 A fast, minimal, retro 90s hacker-inspired Arch Linux desktop environment built on **Sway + Waybar + fuzzel + ly**, hardened with **Btrfs Snapper automatic rollbacks**, **UFW**, **DNS-over-TLS**, and **MAC address randomization**.
 
@@ -19,6 +19,7 @@ curl -fsSL https://raw.githubusercontent.com/jollyassjerk/SAMos/main/install.sh 
 - `Super + W` — Close window
 - `Super + F` — Toggle fullscreen
 - `Super + 1..9` — Switch workspaces
+- `Super + Tab` / `Super + Shift + Tab` — Cycle to next/previous workspace
 - `Super + Shift + 1..9` — Move window to workspace
 
 ## Get the ISO (Arch Linux)
@@ -51,6 +52,17 @@ sudo dd if="SAMos-${TAG}-x86_64.iso" of=/dev/sdX bs=4M oflag=sync status=progres
 ```
 
 The ISO boots to Sway with a **live user** (auto-login, no password). The SAMos menu (`Super + Alt + Space` → "Install SAMos to Disk") starts the installer. DisplayLink docks are supported out of the box; displays default to mirror mode (change with the "Displays" menu entry).
+
+## Remote Desktop
+
+`wayvnc` is included (wlroots-native; the closest thing to RDP on Sway — true RDP servers need GNOME/KDE). From the Sway session:
+
+```bash
+wayvnc 0.0.0.0 5900            # VNC on all interfaces, no auth (LAN use)
+# or with a password file:  wayvnc -p ~/.config/wayvnc/password 0.0.0.0 5900
+```
+
+Connect from another machine with any VNC client (e.g. `vncviewer`, Remmina). For encrypted sessions run wayvnc over SSH port-forwarding: `ssh -L 5900:localhost:5900 user@samos`. If you specifically need Microsoft RDP semantics, install `rustdesk` instead and use its own protocol.
 
 ## Cutting a release
 

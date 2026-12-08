@@ -25,7 +25,7 @@ pacman -Syu --noconfirm --needed - < /root/SAMos/packages.txt
 # System-level SAMos Branding
 cat <<'EOF' > /etc/os-release
 NAME="SAMos"
-PRETTY_NAME="SAMos 1.3.1 (Bebop)"
+PRETTY_NAME="SAMos 1.4.0 (Bebop)"
 ID=samos
 ID_LIKE=arch
 BUILD_ID=rolling
@@ -42,7 +42,7 @@ cat <<'EOF' > /etc/issue
   / ___|  / \  |  \/  | / _ \  / ___|
   \\___ \ / _ \ | |\/| || | | | \\___ \
    ___) / ___ \| |  | || |_| |  ___) |
-  |____/_/   \_\_|  |_| \\___/  |____/  v1.3.1 (Bebop)
+  |____/_/   \_\_|  |_| \\___/  |____/  v1.4.0 (Bebop)
 \e[0;32m
  [AUTHORIZED ACCESS ONLY // KERNEL \\r // TTY \\l]
 \e[0m
@@ -92,6 +92,11 @@ wifi.scan-rand-mac-address=yes
 wifi.cloned-mac-address=random
 ethernet.cloned-mac-address=random
 EOF
+
+# Allow active local sessions to manage NetworkManager (single-user desktop)
+mkdir -p /etc/polkit-1/rules.d
+install -m 644 /root/SAMos/system/etc/polkit-1/rules.d/49-samos-networkmanager.rules \
+    /etc/polkit-1/rules.d/49-samos-networkmanager.rules
 
 sed -i 's/^hosts:.*/hosts: mymachines mdns_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files myhostname dns/' /etc/nsswitch.conf
 

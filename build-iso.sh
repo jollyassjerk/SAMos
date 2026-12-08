@@ -89,6 +89,12 @@ PKGEOF
 
 mkdir -p "$PROFILE/airootfs/opt"
 cp -r "$REPO_DIR" "$PROFILE/airootfs/opt/SAMos"
+
+# Polkit: let the live user manage NetworkManager without admin auth
+mkdir -p "$PROFILE/airootfs/etc/polkit-1/rules.d"
+cp "$REPO_DIR/system/etc/polkit-1/rules.d/49-samos-networkmanager.rules" \
+   "$PROFILE/airootfs/etc/polkit-1/rules.d/49-samos-networkmanager.rules"
+chmod 644 "$PROFILE/airootfs/etc/polkit-1/rules.d/49-samos-networkmanager.rules"
 rm -rf "$PROFILE/airootfs/opt/SAMos/.git" "$PROFILE/airootfs/opt/SAMos/out"
 
 mkdir -p "$PROFILE/airootfs/usr/local/bin"

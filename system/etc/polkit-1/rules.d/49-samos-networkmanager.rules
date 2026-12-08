@@ -1,0 +1,11 @@
+// SAMos: let active local sessions manage NetworkManager (Wi-Fi, etc.)
+// without admin authentication. SAMos is a single-user desktop; the live
+// user has no wheel membership / admin password, which otherwise makes
+// NetworkManager clients (impala, nmtui, nmcli) fail with
+// "Insufficient Permissions".
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+        subject.active && subject.local) {
+        return polkit.Result.YES;
+    }
+});
