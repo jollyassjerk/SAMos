@@ -16,7 +16,7 @@ url="https://github.com/sudipghimire533/ytui-music"
 license=('GPL2')
 provides=(ytui-music)
 conflicts=(ytui-music ytui-music-bin ytui-music-git)
-depends=("mpv" "youtube-dl" "sqlite")
+depends=("mpv" "yt-dlp" "sqlite")
 makedepends=('cargo' 'tar')
 source=("https://github.com/sudipghimire533/ytui-music/archive/refs/tags/main.tar.gz")
 sha256sums=("f7718ab8d9f24b63bb9b69e92619afd056c4e4e55152eacdf8a4ec4ea22e6f78")
@@ -24,7 +24,9 @@ options=("!buildflags")
 
 prepare() {
     cd "ytui-music-main"
-    sed -i -E 's/\(\*state_ptr\)\./(\&mut *state_ptr)./g' front-end/src/ui/mod.rs
+    sed -i -E 's/\(\*state_ptr\)\./(&mut *state_ptr)./g' front-end/src/ui/mod.rs
+    # youtube-dl is gone from Arch; yt-dlp is a drop-in for the flags used here.
+    sed -i 's/Command::new("youtube-dl")/Command::new("yt-dlp")/' front-end/src/ui/event.rs
 }
 
 build() {

@@ -47,7 +47,7 @@ while IFS= read -r rawline; do
     sec_of_ssid["$ssid"]="$security"
     if [[ "$inuse" == "*" ]]; then mark="*"; else mark=" "; fi
     if [[ -n "${saved[$ssid]:-}" ]]; then known="•"; else known=" "; fi
-    if [[ -n "$security" && "$security" != "--" ]]; then lock=""; else lock=""; fi
+    if [[ -n "$security" && "$security" != "--" ]]; then lock="🔒"; else lock=""; fi
     line=$(printf '%s%s %s  %3s%%  %s' "$mark" "$lock" "$ssid" "$signal" "${security:-open}")
     ssid_of_line["$line"]="$ssid"
     menu+="$line"$'\n'
@@ -99,14 +99,16 @@ else
     exec alacritty -e nmtui-connect "$ssid"
 fi
 
-# Create the profile, then set the secret via `nmcli connection edit` on stdin
-# so the passphrase never appears in argv (ps) or shell history.
-if ! nmcli connection add type wifi ifname "$IFACE" con-name "$ssid" ssid "$ssid" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "placeholder" >/dev/null; then
+# Create the profile without the secret, then set it through the connection
+# editor so it is stored and survives reboots. Double quotes are required for
+# passphrases with spaces; escape backslashes and double quotes.
+if ! nmcli connection add type wifi ifname "$IFACE" con-name "$ssid" ssid "$ssid" wifi-sec.key-mgmt wpa-psk >/dev/null; then
     die "Could not create profile for $ssid"
 fi
-# Replace placeholder with real secret via stdin script
-printf 'set wifi-sec.psk %s\nsave\nquit\n' "$pass" | nmcli connection edit "$ssid" >/dev/null || {
-    nmcli connection delete "$ssid" >/dev/null 2>&1
+pass_escaped=${pass//\\/\\\\}
+pass_escaped=${pass_escaped//\"/\\\"}
+if ! printf 'set wifi-sec.psk "%s"\nsave\nquit\n' "$pass_escaped" | nmcli connection edit "$ssid" >/dev/null; then
+    nmcli connection delete "$ssid" >/dev/null 2>&1 || true
     die "Could not store passphrase"
-}
+fi
 nmcli connection up "$ssid" ifname "$IFACE" && log "Connected to $ssid" || die "Failed to connect to $ssid"

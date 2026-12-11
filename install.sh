@@ -2,12 +2,25 @@
 set -euo pipefail
 
 REPO_URL="${SAMOS_REPO:-${FTSN_REPO:-https://github.com/jollyassjerk/SAMos.git}}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# When run from the ISO-baked copy (or a git clone), use those sources and never
+# depend on GitHub. Fall back to cloning only for piped/curl installs.
+SOURCE_REPO=""
+if [[ -f "$SCRIPT_DIR/packages.txt" && -f "$SCRIPT_DIR/configure.sh" ]]; then
+    SOURCE_REPO="$SCRIPT_DIR"
+fi
 
 # Log everything to the live session AND copy into the installed system on exit,
 # so install failures are recoverable after reboot.
 LOG=/tmp/samos-install.log
 exec > >(tee -a "$LOG") 2>&1
-trap 'cp "$LOG" /mnt/var/log/samos-install.log 2>/dev/null || true' EXIT
+cleanup() {
+    # Never leave the temporary root password behind on the target.
+    rm -f /mnt/root/install_vars.env /tmp/samos-pacman.conf
+    cp "$LOG" /mnt/var/log/samos-install.log 2>/dev/null || true
+}
+trap cleanup EXIT
 
 echo "=========================================="
 echo '   ____    _    __  __   ___    ____  '
@@ -15,7 +28,7 @@ echo '  / ___|  / \  |  \/  | / _ \  / ___| '
 echo '  \___ \ / _ \ | |\/| || | | | \___ \ '
 echo '   ___) / ___ \| |  | || |_| |  ___) |'
 echo '  |____/_/   \_\_|  |_| \___/  |____/ '
-echo "     SAMos v1.4.0 UNIVERSAL NET-BOOTSTRAPPER"
+echo "     SAMos v1.5.0 UNIVERSAL NET-BOOTSTRAPPER"
 echo "=========================================="
 
 if [[ $EUID -ne 0 ]]; then
@@ -28,6 +41,27 @@ echo ""
 read -rp "Enter target drive to WIPE (e.g. /dev/nvme0n1 or /dev/sda or /dev/vda): " DISK < /dev/tty
 read -rp "ALL DATA ON $DISK WILL BE DESTROYED. Type 'YES' to continue: " CONFIRM < /dev/tty
 [[ "${CONFIRM:-}" == "YES" ]] || exit 1
+
+[[ -b "$DISK" ]] || { echo "Error: $DISK is not a block device." >&2; exit 1; }
+if [[ "$(lsblk -dn -o TYPE "$DISK" 2>/dev/null | head -n1)" != "disk" ]]; then
+    echo "Error: $DISK is a partition, not a whole disk. Choose the disk (e.g. /dev/sda), not a partition." >&2
+    exit 1
+fi
+
+# Never wipe the disk that is hosting the live environment, and refuse to
+# continue while the target has mounted partitions.
+LIVE_ROOT_SRC="$(findmnt -n -o SOURCE / 2>/dev/null || true)"
+if [[ -n "$LIVE_ROOT_SRC" ]]; then
+    LIVE_DISK="$(lsblk -no PKNAME "$LIVE_ROOT_SRC" 2>/dev/null | head -n1 || true)"
+    if [[ -n "$LIVE_DISK" && "/dev/$LIVE_DISK" == "$DISK" ]]; then
+        echo "Refusing to wipe $DISK: it hosts the running live environment." >&2
+        exit 1
+    fi
+fi
+if lsblk -nr -o MOUNTPOINT "$DISK" 2>/dev/null | grep -q '[^[:space:]]'; then
+    echo "Error: $DISK has mounted partitions. Unmount them first." >&2
+    exit 1
+fi
 
 read -rp "Enter your username [default: sean]: " USERNAME < /dev/tty
 USERNAME=${USERNAME:-sean}
@@ -50,20 +84,22 @@ fi
 
 umount -R /mnt 2>/dev/null || true
 
-echo "[*] Partitioning $DISK (EFI + Btrfs root)..."
+echo "[*] Partitioning $DISK (BIOS boot + EFI + Btrfs root)..."
 wipefs -af "$DISK"
 sgdisk -Z "$DISK"
-sgdisk -n 1:0:+512M -t 1:ef00 -c 1:"EFI" "$DISK"
-sgdisk -n 2:0:0     -t 2:8300 -c 2:"ROOT" "$DISK"
+# 1 MiB BIOS boot partition for GRUB legacy/ BIOS boot; 512M EFI; rest root.
+sgdisk -n 1:0:+1M -t 1:216 -c 1:"BIOS" "$DISK"
+sgdisk -n 2:0:+512M -t 2:ef00 -c 2:"EFI" "$DISK"
+sgdisk -n 3:0:0     -t 3:8300 -c 3:"ROOT" "$DISK"
 partprobe "$DISK"
 sleep 2
 
 if [[ "$DISK" == *"nvme"* || "$DISK" == *"mmcblk"* ]]; then
-    PART_EFI="${DISK}p1"
-    PART_ROOT="${DISK}p2"
+    PART_EFI="${DISK}p2"
+    PART_ROOT="${DISK}p3"
 else
-    PART_EFI="${DISK}1"
-    PART_ROOT="${DISK}2"
+    PART_EFI="${DISK}2"
+    PART_ROOT="${DISK}3"
 fi
 
 mkfs.fat -F32 "$PART_EFI"
@@ -107,21 +143,41 @@ pacstrap -C /tmp/samos-pacman.conf -K /mnt base linux linux-firmware intel-ucode
 
 genfstab -U /mnt >> /mnt/etc/fstab
 
-echo "[*] Cloning SAMos repo inside target chroot..."
-arch-chroot /mnt git clone "$REPO_URL" /root/SAMos
+if [[ -n "$SOURCE_REPO" ]]; then
+    echo "[*] Using SAMos sources baked into this ISO (offline): $SOURCE_REPO"
+    rm -rf /mnt/root/SAMos
+    cp -a "$SOURCE_REPO" /mnt/root/SAMos
+    rm -rf /mnt/root/SAMos/out
+else
+    echo "[*] Cloning SAMos repo inside target chroot..."
+    arch-chroot /mnt git clone "$REPO_URL" /root/SAMos
+fi
+
+# The installed system's ~/.local/share/SAMos is its update source. Make sure it
+# is a git repo even when the ISO-baked copy was stripped of .git.
+if [[ ! -d /mnt/root/SAMos/.git ]]; then
+    arch-chroot /mnt git -C /root/SAMos init -b main
+    arch-chroot /mnt git -C /root/SAMos remote add origin "$REPO_URL"
+    arch-chroot /mnt git -C /root/SAMos config user.name "SAMos installer"
+    arch-chroot /mnt git -C /root/SAMos config user.email "samos@localhost"
+    arch-chroot /mnt git -C /root/SAMos add .
+    arch-chroot /mnt git -C /root/SAMos commit -m "SAMos install snapshot"
+fi
 
 cat <<EOF > /mnt/root/install_vars.env
 USERNAME="$USERNAME"
 PASSWORD="$PASSWORD"
 HOSTNAME="$HOSTNAME"
 REPO_URL="$REPO_URL"
+DISK="$DISK"
 EOF
+chmod 600 /mnt/root/install_vars.env
 
 chmod +x /mnt/root/SAMos/configure.sh
 arch-chroot /mnt /root/SAMos/configure.sh
 
 rm -f /mnt/root/install_vars.env /tmp/samos-pacman.conf
 umount -R /mnt
-echo "[+] SAMos v1.4.0 installation complete! Rebooting in 5 seconds..."
+echo "[+] SAMos v1.5.0 installation complete! Rebooting in 5 seconds..."
 sleep 5
 reboot

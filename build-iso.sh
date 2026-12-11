@@ -10,7 +10,9 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="/var/tmp/samos-iso-build"
 OUT_DIR="${REPO_DIR}/out"
 
-pacman -S --noconfirm --needed archiso git linux-headers base-devel curl unzip libdrm
+pacman -S --noconfirm --needed archiso git linux linux-headers base-devel curl unzip libdrm
+# Build the DisplayLink module against the same linux package the ISO will ship.
+pacman -Syu --noconfirm linux linux-headers
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/work" "$OUT_DIR"
@@ -52,6 +54,7 @@ if [[ -d "$PROFILE/efiboot" ]]; then
 fi
 # -----------------------------------------------------------------------------
 cat <<'PKGEOF' >> "$PROFILE/packages.x86_64"
+linux
 git
 btrfs-progs
 networkmanager
@@ -67,6 +70,9 @@ kanshi
 libusb
 alacritty
 wl-clipboard
+cliphist
+jq
+wtype
 grim
 slurp
 mako
@@ -86,6 +92,17 @@ fzf
 ripgrep
 openssh
 PKGEOF
+
+# Apply the base profile's extra packages and /etc files to the live image.
+# shellcheck source=/dev/null
+source "$REPO_DIR/profile/default.conf"
+if (( ${#EXTRA_PACKAGES[@]} )); then
+    printf '%s\n' "${EXTRA_PACKAGES[@]}" >> "$PROFILE/packages.x86_64"
+fi
+if (( ${#EXTRA_AUR[@]} )); then
+    echo "[!] EXTRA_AUR entries are not baked into the live ISO; they are installed by configure.sh on install." >&2
+fi
+bash "$REPO_DIR/bin/samos-install-files" --repo "$REPO_DIR" --root "$PROFILE/airootfs"
 
 mkdir -p "$PROFILE/airootfs/opt"
 cp -r "$REPO_DIR" "$PROFILE/airootfs/opt/SAMos"
@@ -143,9 +160,9 @@ EVDI_VER=1.15.1
 EVDI_SHA256=b120df303d14be09062157aab17a8598746c0caf2e076ff3388b4091186cf2d9
 DL_URL="https://www.synaptics.com/sites/default/files/exe_files/2026-10/DisplayLink%20USB%20Graphics%20Software%20for%20Ubuntu6.4-EXE.zip"
 DL_SHA256=7e1a81d2194a40b20de704cb3846d66cbfb1e7837e30de23455729ba14f0296d
-KVER="$(ls /usr/lib/modules | grep -E 'arch' | head -n1)"
-if [[ -z "$KVER" ]]; then
-    echo "Could not determine kernel version from /usr/lib/modules" >&2
+KVER="$(ls /usr/lib/modules | grep -E '^[0-9]' | head -n1)"
+if [[ -z "$KVER" || ! -d "/usr/lib/modules/$KVER/build" ]]; then
+    echo "Could not find a matching kernel build directory in /usr/lib/modules" >&2
     exit 1
 fi
 echo "[+] Building evdi $EVDI_VER against kernel $KVER"

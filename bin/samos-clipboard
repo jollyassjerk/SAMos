@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Pick a clipboard history entry and put it on the clipboard.
+set -euo pipefail
+
+command -v cliphist >/dev/null || { notify-send "Clipboard" "cliphist is not installed" 2>/dev/null || true; exit 1; }
+command -v fuzzel >/dev/null || exit 1
+
+choice="$(cliphist list | fuzzel --dmenu -p 'Clipboard > ')" || exit 0
+[[ -z "$choice" ]] && exit 0
+
+printf '%s' "$choice" | cliphist decode | wl-copy
+notify-send "Clipboard" "History entry copied" 2>/dev/null || true

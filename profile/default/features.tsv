@@ -1,0 +1,21 @@
+id	class	package	note
+core	base	sway	Wayland compositor and base session
+core	base	waybar	bar
+core	base	fuzzel	launcher and menu
+core	base	cliphist	clipboard history
+core	base	wl-clipboard	clipboard copy/paste
+core	base	wtype	types clipboard content into focused apps
+core	base	jq	JSON parsing for display/menu scripts
+core	display	evdi	DisplayLink virtual display driver (built into the live ISO; installed via evdi-dkms/displaylink AUR packages)
+core	install	install.sh	Installer and post-install configuration
+core	install	configure.sh	Target bootstrap, bootloader, snapshots, services
+core	install	samos-install-files	Applies profile/default/files.tsv to live or installed root
+optional	media	audacity	audio editor
+optional	media	kdenlive	video editor
+optional	media	obsidian	notes / knowledge base
+optional	sync	syncthing	peer-to-peer file sync
+optional	printer	cups	printer stack and web UI
+optional	remote	wayvnc	VNC access to the desktop
+optional	network	impala	wireless network scanner
+optional	tools	btop	system resource monitor
+optional	tools	ncdu	disk usage explorer

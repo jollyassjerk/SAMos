@@ -4,15 +4,41 @@ set -euo pipefail
 CMD="${1:-menu}"
 shift || true
 
+REPO_BIN="${SAMOS_REPO_DIR:-$HOME/.local/share/SAMos}/bin"
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -x "$SELF_DIR/samos-profile" ]]; then
+    REPO_BIN="$SELF_DIR"
+fi
+run_samos_bin() {
+    local name="$1"
+    shift
+    if [[ -x "$REPO_BIN/$name" ]]; then
+        if [[ -f "$REPO_BIN/../profile/default.conf" ]]; then
+            SAMOS_REPO_DIR="$(cd "$REPO_BIN/.." && pwd)" exec "$REPO_BIN/$name" "$@"
+        fi
+        exec "$REPO_BIN/$name" "$@"
+    fi
+    if [[ -x "$HOME/.local/bin/$name" ]]; then
+        exec "$HOME/.local/bin/$name" "$@"
+    fi
+    echo "samos: $name not found (looked in $REPO_BIN and ~/.local/bin)" >&2
+    exit 127
+}
+
 case "$CMD" in
-  update)   exec "$HOME/.local/bin/samos-update" "$@" ;;
-  doctor)   exec "$HOME/.local/bin/samos-doctor" "$@" ;;
-  rollback) exec "$HOME/.local/bin/samos-rollback" "$@" ;;
-  agent)    exec "$HOME/.local/bin/samos-agent" "$@" ;;
-  chrome)   exec "$HOME/.local/bin/samos-chrome-init" "$@" ;;
-  menu)     exec "$HOME/.local/bin/samos-menu" "$@" ;;
+  update)   run_samos_bin samos-update "$@" ;;
+  doctor)   run_samos_bin samos-doctor "$@" ;;
+  rollback) run_samos_bin samos-rollback "$@" ;;
+  agent)    run_samos_bin samos-agent "$@" ;;
+  chrome)   run_samos_bin samos-chrome-init "$@" ;;
+  menu)     run_samos_bin samos-menu "$@" ;;
+  clipboard) run_samos_bin samos-clipboard "$@" ;;
+  speedtest) run_samos_bin samos-speedtest "$@" ;;
+  profile)  run_samos_bin samos-profile "$@" ;;
+  display-doctor) run_samos_bin samos-display-doctor "$@" ;;
+  display-apply)  run_samos_bin samos-display-apply "$@" ;;
   *)
-    echo "Usage: samos {update|doctor|rollback|agent|chrome|menu}"
+    echo "Usage: samos {update|doctor|rollback|agent|chrome|menu|clipboard|speedtest|profile|display-doctor|display-apply}" >&2
     exit 1
     ;;
 esac

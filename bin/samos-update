@@ -3,10 +3,34 @@ set -euo pipefail
 mkdir -p "$HOME/.local/state/samos"
 exec > >(tee -a "$HOME/.local/state/samos/samos-update.log") 2>&1
 cd ~/.local/share/SAMos
+
+EXTRA_PACKAGES=( )
+EXTRA_AUR=( )
+
+# Snapshot before upgrading when snapper is configured.
+if command -v snapper >/dev/null 2>&1 && sudo snapper -c root list >/dev/null 2>&1; then
+    sudo snapper -c root create -d "Pre-update $(date -Iseconds)" >/dev/null 2>&1 || true
+fi
+
 git fetch origin
-git reset --hard origin/main
-sudo pacman -S --noconfirm --needed - < packages.txt
-yay -S --noconfirm --needed - < aur.txt
+if ! git diff --quiet || ! git diff --cached --quiet; then
+    echo "Local changes detected in $PWD." >&2
+    echo "Commit or stash them first; refusing to reset and discard work." >&2
+    exit 1
+fi
+git merge --ff-only origin/main
+
+if [[ -f "$PWD/profile/default.conf" ]]; then
+    # shellcheck source=/dev/null
+    source "$PWD/profile/default.conf"
+fi
+
+mapfile -t BASE_PKGS < packages.txt
+mapfile -t PROFILE_PKGS < <(printf '%s\n' "${EXTRA_PACKAGES[@]}" | sed '/^$/d')
+mapfile -t BASE_AUR < aur.txt
+mapfile -t PROFILE_AUR < <(printf '%s\n' "${EXTRA_AUR[@]}" | sed '/^$/d')
+sudo pacman -Syu --noconfirm --needed "${BASE_PKGS[@]}" "${PROFILE_PKGS[@]}"
+yay -Syu --noconfirm --needed "${BASE_AUR[@]}" "${PROFILE_AUR[@]}"
 
 # Local patched builds (AUR ytui-music is broken on current OpenSSL/rustc)
 if command -v makepkg >/dev/null && [ -d "$HOME/.local/share/SAMos/pkg/ytui-music" ]; then
@@ -16,6 +40,7 @@ fi
 cp -r bin/* ~/.local/bin/
 chmod +x ~/.local/bin/*
 cp -r config/* ~/.config/
+bash "$PWD/bin/samos-install-files" --repo "$PWD" --root /
 
 # Remove the empty conditional that older SAMos installs wrote to .bashrc.
 if [[ -f "$HOME/.bashrc" ]]; then

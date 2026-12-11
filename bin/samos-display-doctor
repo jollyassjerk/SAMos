@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Read-only diagnostics for the DVI/dock/display problem.
+set -u
+
+REPO_DIR="${SAMOS_REPO_DIR:-$HOME/.local/share/SAMos}"
+PROFILE="$REPO_DIR/profile/default.conf"
+[[ -f "$PROFILE" ]] || PROFILE="/etc/samos/profile.conf"
+# shellcheck source=/dev/null
+source "$PROFILE"
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/samos"
+MANUAL="$STATE_DIR/display-manual"
+
+echo "SAMos display doctor"
+echo "Profile: $(basename "$PROFILE")"
+echo "Pattern: ${DISPLAY_PATTERN:-DVI*}   Layout: ${DISPLAY_LAYOUT:-extend}"
+if [[ -f "$MANUAL" ]]; then
+    echo "Auto layout: paused (manual marker present)"
+    echo "  Remove it or run: samos-menu > Auto Display Layout"
+else
+    echo "Auto layout: enabled"
+fi
+echo
+
+echo "Outputs:"
+if command -v swaymsg >/dev/null && command -v jq >/dev/null; then
+    swaymsg -t get_outputs | jq -r '
+        .[] |
+        "\(.name): active=\(.active) enabled=\(.enabled) mode=\(.current_mode.width // .mode.width)x\(.current_mode.height // .mode.height) @\(.current_mode.refresh // .mode.refresh) pos=\(.x),\(.y)"
+    ' 2>/dev/null || swaymsg -t get_outputs
+else
+    echo "swaymsg/jq not available"
+fi
+echo
+
+echo "Matching pattern:"
+if command -v swaymsg >/dev/null && command -v jq >/dev/null; then
+    swaymsg -t get_outputs | jq -r --arg pat "${DISPLAY_PATTERN:-DVI*}" '
+        .[] | select(.active) | .name
+    ' 2>/dev/null | while IFS= read -r name; do
+        # shellcheck disable=SC2053
+        [[ "$name" == ${DISPLAY_PATTERN:-DVI*} ]] && echo "  $name"
+    done
+else
+    echo "  unavailable"
+fi
+echo
+
+echo "Display/kernel modules:"
+lsmod | grep -E 'evdi|drm|i915|amdgpu|nouveau|radeon' || echo "  none matched"
+echo
+
+echo "USB docks/display devices:"
+lsusb | grep -i -E 'display|monitor|dock|video' || echo "  none matched"
+echo
+
+echo "Recent kernel display messages:"
+if dmesg >/dev/null 2>&1; then
+    dmesg | grep -i -E 'drm|dvi|displaylink|evdi' | tail -n 60
+else
+    journalctl -k --no-pager 2>/dev/null | grep -i -E 'drm|dvi|displaylink|evdi' | tail -n 60
+fi
+echo
+echo "If the DVI output is absent, check the cable/port and the USB/display output above."
+echo "If it is active but has no mode, run: samos-menu > Displays"

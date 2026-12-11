@@ -3,7 +3,7 @@ set $term alacritty
 set $menu fuzzel
 
 # Wallpaper & Retro Cursor
-output * bg ~/.local/share/SAMos/assets/wallpaper.jpeg fill
+output * bg ~/.local/share/SAMos/assets/wallpaper-retro.png fill
 seat seat0 xcursor_theme samos 32
 
 # Touchpads: sway defaults disable tap-to-click, which makes left-click appear broken
@@ -29,7 +29,8 @@ for_window [app_id="samos-panel-.*"] floating enable, resize set 960 px 620 px, 
 
 # Autostart background daemons & keyring
 exec mako
-exec kanshi
+exec cliphist watch
+exec ~/.local/bin/samos-display-watch
 exec ~/.local/bin/samos-first-run
 exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 exec gnome-keyring-daemon --start --components=secrets
@@ -108,6 +109,13 @@ bindsym $mod+Shift+Tab workspace prev
 
 # Screenshots
 bindsym Print exec grim -g "$(slurp)" - | wl-copy && notify-send "Screenshot copied"
+
+# Clipboard history and paste
+bindsym $mod+Control+v exec ~/.local/bin/samos-clipboard
+bindsym $mod+v exec sh -c 'wl-paste | wtype'
+
+# Keep the docking/main display layout applied across startup and hotplug.
+exec ~/.local/bin/samos-display-watch
 
 bar {
     swaybar_command waybar

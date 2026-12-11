@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Keep the default display layout applied across startup and hotplug.
+set -u
+
+BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+"$BIN_DIR/samos-display-apply" >/dev/null 2>&1 || true
+
+swaymsg -t subscribe '["output"]' | while IFS= read -r _event; do
+    sleep 1
+    "$BIN_DIR/samos-display-apply" >/dev/null 2>&1 || true
+done

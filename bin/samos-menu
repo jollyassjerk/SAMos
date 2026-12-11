@@ -12,7 +12,7 @@ if [[ "${1:-}" == "--power" ]]; then
     exit 0
 fi
 
-MENU="󰊯  Chrome Profiles\n󰒓  Hermes Agent Shell\n󰚰  Update SAMos\n🩺  System Doctor\n󰕌  Btrfs Rollback Manager\n󰊢  Setup Git\n󰍹  Displays\n󰐪  Printer Setup\n󰖟  Network Manager\n󰐥  Power Menu"
+MENU="󰊯  Chrome Profiles\n󰒓  Hermes Agent Shell\n󰚰  Update SAMos\n🩺  System Doctor\n🩺  Display Doctor\n🧩  Base Profile\n⚡  Speed Test\n📋  Clipboard History\n🎯  Auto Display Layout\n󰕌  Btrfs Rollback Manager\n󰊢  Setup Git\n󰍹  Displays\n󰐪  Printer Setup\n󰖟  Network Manager\n󰐥  Power Menu"
 # Only offered inside the live ISO (install-samos exists there)
 if [[ -x /usr/local/bin/install-samos ]]; then
     MENU="    Install SAMos to Disk\n${MENU}"
@@ -26,7 +26,12 @@ case "$choice" in
     *"Hermes Agent Shell"*) ~/.local/bin/samos-agent ;;
     *"Update SAMos"*) alacritty -e ~/.local/bin/samos-update ;;
     *"System Doctor"*) alacritty -e bash -lc '~/.local/bin/samos-doctor; read -rp "Press Enter to close..."' ;;
-    *"Rollback Manager"*) alacritty -e ~/.local/bin/samos-rollback ;;
+    *"Display Doctor") alacritty -e bash -lc '~/.local/bin/samos-display-doctor; read -rp "Press Enter to close..."' ;;
+    *"Base Profile") ~/.local/bin/samos-profile show ;;
+    *"Speed Test") alacritty -e ~/.local/bin/samos-speedtest ;;
+    *"Clipboard History") exec ~/.local/bin/samos-clipboard ;;
+    *"Auto Display Layout") rm -f ~/.local/state/samos/display-manual; exec ~/.local/bin/samos-display-apply ;;
+    *"Rollback Manager") alacritty -e ~/.local/bin/samos-rollback ;;
     *"Setup Git"*) alacritty -e ~/.local/bin/samos-setup-git ;;
     *"Displays"*) ~/.local/bin/samos-displays ;;
     *"Printer Setup"*) system-config-printer ;;

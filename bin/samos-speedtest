@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Small network speed test using Cloudflare's speed endpoints.
+# Downloads and uploads a fixed number of bytes and reports Mbit/s.
+set -euo pipefail
+
+DOWN_BYTES="${SAMOS_SPEEDTEST_DOWN_BYTES:-20000000}"
+UPLOAD_BYTES="${SAMOS_SPEEDTEST_UP_BYTES:-5000000}"
+
+command -v curl >/dev/null || { echo "curl not found" >&2; exit 1; }
+
+TMP="$(mktemp)"
+trap 'rm -f "$TMP"' EXIT
+
+echo "SAMos network speed test (Cloudflare)"
+echo "Downloading ${DOWN_BYTES} bytes..."
+DOWN="$(curl -L -sS --fail --max-time 60 -o /dev/null \
+    -w '%{speed_download}' "https://speed.cloudflare.com/__down?bytes=${DOWN_BYTES}")"
+
+echo "Uploading ${UPLOAD_BYTES} bytes..."
+head -c "$UPLOAD_BYTES" /dev/zero > "$TMP"
+UP="$(curl -sS --fail --max-time 60 -o /dev/null \
+    -w '%{speed_upload}' -X PUT --data-binary @"$TMP" \
+    "https://speed.cloudflare.com/__up")"
+
+awk -v d="$DOWN" -v u="$UP" 'BEGIN {
+    printf "Download: %.1f Mbit/s\nUpload:   %.1f Mbit/s\n", d * 8 / 1000000, u * 8 / 1000000
+}'

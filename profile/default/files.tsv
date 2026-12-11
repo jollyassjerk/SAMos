@@ -1,0 +1,4 @@
+# source<TAB>destination<TAB>mode
+# Files listed here are baked into the live ISO and installed by configure.sh.
+# Add one line per base file; keep secrets out of this repository.
+profile/default.conf	/etc/samos/profile.conf	644

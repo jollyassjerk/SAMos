@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Show or apply the SAMos base profile.
+set -euo pipefail
+
+REPO_DIR="${SAMOS_REPO_DIR:-$HOME/.local/share/SAMos}"
+PROFILE="$REPO_DIR/profile/default.conf"
+if [[ ! -f "$PROFILE" ]]; then
+    PROFILE="/etc/samos/profile.conf"
+fi
+if [[ ! -f "$PROFILE" ]]; then
+    echo "samos-profile: base profile not found (looked in $REPO_DIR/profile/default.conf and /etc/samos/profile.conf)" >&2
+    exit 1
+fi
+# shellcheck source=/dev/null
+source "$PROFILE"
+
+case "${1:-show}" in
+    show)
+        echo "Profile: ${PROFILE_NAME:-default}"
+        echo "Description: ${PROFILE_DESC:-}"
+        echo "Display pattern: ${DISPLAY_PATTERN:-DVI*} (layout: ${DISPLAY_LAYOUT:-extend})"
+        echo "Extra packages: ${EXTRA_PACKAGES[*]:-none}"
+        echo "Extra AUR packages: ${EXTRA_AUR[*]:-none}"
+        echo "Base files:"
+        if [[ -f "$REPO_DIR/profile/default/files.tsv" ]]; then
+            sed 's/^/  /' "$REPO_DIR/profile/default/files.tsv"
+        else
+            echo "  (manifest not found)"
+        fi
+        echo "Features:"
+        if [[ -f "$REPO_DIR/profile/default/features.tsv" ]]; then
+            sed 's/^/  /' "$REPO_DIR/profile/default/features.tsv"
+        else
+            echo "  (manifest not found)"
+        fi
+        ;;
+    apply)
+        exec "$HOME/.local/bin/samos-display-apply"
+        ;;
+    list)
+        echo "default"
+        ;;
+    files)
+        cat "$REPO_DIR/profile/default/files.tsv" 2>/dev/null || cat "/etc/samos/files.tsv"
+        ;;
+    features)
+        [[ -f "$REPO_DIR/profile/default/features.tsv" ]] || {
+            echo "samos-profile: feature manifest not found" >&2
+            exit 1
+        }
+        sed 's/^/  /' "$REPO_DIR/profile/default/features.tsv"
+        ;;
+    *)
+        echo "Usage: samos-profile {show|apply|list|files|features}" >&2
+        exit 1
+        ;;
+esac

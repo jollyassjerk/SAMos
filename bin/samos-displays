@@ -26,15 +26,19 @@ done
 menu+=$'\n Restore (enable all, preferred modes)'
 
 choice="$(printf '%s' "$menu" | fuzzel --dmenu -p 'Displays > ')" || exit 0
+choice="${choice# }"
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/samos"
+mkdir -p "$STATE_DIR"
 
 case "$choice" in
-    *Mirror*)
+    "Mirror all displays")
         for o in "${outputs[@]}"; do
             swaymsg output "$o" enable mode preferred position 0 0 >/dev/null
         done
         notify-send "Displays" "Mirrored on all outputs"
         ;;
-    *Extend*)
+    "Extend left to right")
         x=0
         for o in "${outputs[@]}"; do
             swaymsg output "$o" enable position "$x" 0 >/dev/null
@@ -42,8 +46,8 @@ case "$choice" in
         done
         notify-send "Displays" "Extended left to right"
         ;;
-    " Only "*)
-        keep="${choice# Only }"
+    "Only "*)
+        keep="${choice#Only }"
         for o in "${outputs[@]}"; do
             if [[ "$o" == "$keep" ]]; then
                 swaymsg output "$o" enable position 0 0 >/dev/null
@@ -53,10 +57,13 @@ case "$choice" in
         done
         notify-send "Displays" "Only $keep enabled"
         ;;
-    *Restore*)
+    "Restore (enable all, preferred modes)")
         for o in "${outputs[@]}"; do
             swaymsg output "$o" enable mode preferred position 0 0 >/dev/null
         done
         notify-send "Displays" "All outputs restored"
         ;;
 esac
+
+# Any explicit layout chosen here is manual until the user picks Auto Display Layout.
+touch "$STATE_DIR/display-manual"

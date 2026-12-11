@@ -29,3 +29,19 @@ for SVC in NetworkManager sshd cups syncthing@${USER} avahi-daemon; do
         echo -e "Service    : ${Y}[OFF]${N} $SVC"
     fi
 done
+
+if pgrep -f 'cliphist watch' >/dev/null 2>&1; then
+    echo -e "Clipboard  : ${G}[OK]${N} cliphist watch running"
+else
+    echo -e "Clipboard  : ${Y}[OFF]${N} cliphist watch not running"
+fi
+
+if [[ -f "$HOME/.local/state/samos/display-manual" ]]; then
+    echo -e "Display    : ${Y}[MANUAL]${N} auto layout paused (use Auto Display Layout to resume)"
+else
+    echo -e "Display    : ${G}[AUTO]${N} default display layout enabled"
+fi
+
+if [[ -x "$HOME/.local/bin/samos-profile" ]]; then
+    echo -e "Profile    : ${G}$(sed -n 's/^PROFILE_NAME="\(.*\)"/\1/p' /etc/samos/profile.conf 2>/dev/null || echo default)${N}"
+fi

@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Apply the default display profile: put the docking/main display first and
+# arrange the remaining active outputs beside it.
+#
+# A manual-layout marker prevents the auto-layout from fighting the user after
+# they choose a layout with `samos-displays`. Remove the marker (or use the
+# "Auto Display Layout" menu entry) to re-enable it.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="${SAMOS_REPO_DIR:-$HOME/.local/share/SAMos}"
+PROFILE="$REPO_DIR/profile/default.conf"
+if [[ ! -f "$PROFILE" ]]; then
+    PROFILE="/etc/samos/profile.conf"
+fi
+if [[ ! -f "$PROFILE" ]]; then
+    echo "samos-display-apply: base profile not found (looked in $REPO_DIR/profile/default.conf and /etc/samos/profile.conf)" >&2
+    exit 1
+fi
+# shellcheck source=/dev/null
+source "$PROFILE"
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/samos"
+mkdir -p "$STATE_DIR"
+MANUAL="$STATE_DIR/display-manual"
+[[ -f "$MANUAL" ]] && exit 0
+
+command -v swaymsg >/dev/null || exit 0
+command -v jq >/dev/null || exit 0
+
+PATTERN="${DISPLAY_PATTERN:-DVI*}"
+LAYOUT="${DISPLAY_LAYOUT:-extend}"
+
+# Give hotplug/startup a moment for outputs to appear.
+outputs=""
+for _ in {1..20}; do
+    outputs="$(swaymsg -t get_outputs 2>/dev/null || true)"
+    [[ -n "$outputs" ]] && break
+    sleep 0.5
+done
+[[ -n "$outputs" ]] || exit 0
+
+mapfile -t rows < <(
+    printf '%s' "$outputs" | jq -r '
+        .[]
+        | select(.active)
+        | (.current_mode // .mode) as $m
+        | [.name, ($m.width // 0), ($m.height // 0), ($m.name // "")] | @tsv
+    ' 2>/dev/null || true
+)
+((${#rows[@]} > 0)) || exit 0
+
+declare -A WIDTHS=()
+names=()
+for row in "${rows[@]}"; do
+    IFS=$'\t' read -r name width height mode <<< "$row" || continue
+    [[ -z "${name:-}" ]] && continue
+    names+=("$name")
+    WIDTHS["$name"]="$width"
+done
+
+target=""
+for name in "${names[@]}"; do
+    # shellcheck disable=SC2053
+    if [[ "$name" == $PATTERN ]]; then
+        target="$name"
+        break
+    fi
+done
+[[ -n "$target" ]] || exit 0
+
+ordered=("$target")
+for name in "${names[@]}"; do
+    [[ "$name" == "$target" ]] || ordered+=("$name")
+done
+
+apply_output() {
+    local name="$1" x="$2" mode="${3:-}"
+    swaymsg output "$name" enable >/dev/null 2>&1 || true
+    if [[ -n "$mode" ]]; then
+        swaymsg output "$name" mode "$mode" position "$x" 0 >/dev/null 2>&1 || true
+    else
+        swaymsg output "$name" position "$x" 0 >/dev/null 2>&1 || true
+    fi
+}
+
+if [[ "$LAYOUT" == "mirror" ]]; then
+    target_mode=""
+    for row in "${rows[@]}"; do
+        IFS=$'\t' read -r name width height mode <<< "$row" || continue
+        if [[ "$name" == "$target" ]]; then
+            target_mode="$mode"
+            break
+        fi
+    done
+    for name in "${ordered[@]}"; do
+        apply_output "$name" 0 "$target_mode"
+    done
+else
+    x=0
+    for name in "${ordered[@]}"; do
+        apply_output "$name" "$x"
+        x=$((x + ${WIDTHS[$name]:-0}))
+    done
+fi
+
+printf '%s applied layout=%s target=%s outputs=%s\n' \
+    "$(date -Iseconds)" "$LAYOUT" "$target" "${ordered[*]}" >> "$STATE_DIR/display-apply.log"

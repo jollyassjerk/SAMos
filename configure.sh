@@ -3,6 +3,13 @@ set -euo pipefail
 exec > >(tee -a /var/log/samos-configure.log) 2>&1
 source /root/install_vars.env
 
+EXTRA_PACKAGES=( )
+EXTRA_AUR=( )
+if [[ -f /root/SAMos/profile/default.conf ]]; then
+    # shellcheck source=/dev/null
+    source /root/SAMos/profile/default.conf
+fi
+
 ln -sf /usr/share/zoneinfo/America/Los_Angeles /etc/localtime
 hwclock --systohc
 grep -q "^en_US.UTF-8 UTF-8" /etc/locale.gen || echo "en_US.UTF-8 UTF-8" >> /etc/locale.gen
@@ -20,12 +27,17 @@ echo "$USERNAME:$PASSWORD" | chpasswd
 echo "%wheel ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/99-samos
 
 # Install official packages
-pacman -Syu --noconfirm --needed - < /root/SAMos/packages.txt
+mapfile -t BASE_PKGS < /root/SAMos/packages.txt
+mapfile -t PROFILE_PKGS < <(printf '%s\n' "${EXTRA_PACKAGES[@]}" | sed '/^$/d')
+pacman -Syu --noconfirm --needed "${BASE_PKGS[@]}" "${PROFILE_PKGS[@]}"
+
+# Bake the base profile's /etc files into the installed system.
+bash /root/SAMos/bin/samos-install-files --repo /root/SAMos --root /
 
 # System-level SAMos Branding
 cat <<'EOF' > /etc/os-release
 NAME="SAMos"
-PRETTY_NAME="SAMos 1.4.0 (Bebop)"
+PRETTY_NAME="SAMos 1.5.0 (Docking)"
 ID=samos
 ID_LIKE=arch
 BUILD_ID=rolling
@@ -42,7 +54,7 @@ cat <<'EOF' > /etc/issue
   / ___|  / \  |  \/  | / _ \  / ___|
   \\___ \ / _ \ | |\/| || | | | \\___ \
    ___) / ___ \| |  | || |_| |  ___) |
-  |____/_/   \_\_|  |_| \\___/  |____/  v1.4.0 (Bebop)
+  |____/_/   \_\_|  |_| \___/  |____/  v1.5.0 (Docking)
 \e[0;32m
  [AUTHORIZED ACCESS ONLY // KERNEL \\r // TTY \\l]
 \e[0m
@@ -54,6 +66,13 @@ grep -q "^GRUB_COLOR_NORMAL" /etc/default/grub || echo 'GRUB_COLOR_NORMAL="light
 grep -q "^GRUB_COLOR_HIGHLIGHT" /etc/default/grub || echo 'GRUB_COLOR_HIGHLIGHT="black/light-green"' >> /etc/default/grub
 install -Dm644 /root/SAMos/assets/boot-splash.png /boot/grub/samos-splash.png
 grep -q '^GRUB_BACKGROUND=' /etc/default/grub || echo 'GRUB_BACKGROUND="/boot/grub/samos-splash.png"' >> /etc/default/grub
+# Install GRUB for both UEFI and legacy BIOS. install.sh creates a 1 MiB
+# BIOS boot partition for this; if DISK is unset (manual configure) only UEFI.
+if [[ -n "${DISK:-}" ]]; then
+    if ! grub-install --target=i386-pc "$DISK"; then
+        echo "WARNING: BIOS GRUB install failed; UEFI boot will still work." >&2
+    fi
+fi
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=SAMos
 grub-mkconfig -o /boot/grub/grub.cfg
 
@@ -168,7 +187,9 @@ if ! command -v yay &>/dev/null; then
     cd /tmp && rm -rf yay-bin
 fi
 
-yay -S --noconfirm --needed - < ~/.local/share/SAMos/aur.txt
+mapfile -t BASE_AUR < ~/.local/share/SAMos/aur.txt
+mapfile -t PROFILE_AUR < <(printf '%s\n' "${EXTRA_AUR[@]}" | sed '/^$/d')
+yay -S --noconfirm --needed "${BASE_AUR[@]}" "${PROFILE_AUR[@]}"
 
 # Local patched builds (AUR ytui-music is broken on current OpenSSL/rustc)
 if [ -d ~/.local/share/SAMos/pkg/ytui-music ]; then
