@@ -1,4 +1,4 @@
-# SAMos 1.5.0 (Docking)
+# SAMos 1.5.1 (Docking)
 
 A fast, minimal, retro 90s hacker-inspired Arch Linux desktop environment built on **Sway + Waybar + fuzzel + ly**, hardened with **Btrfs Snapper automatic rollbacks**, **UFW**, **DNS-over-TLS**, and **MAC address randomization**.
 
@@ -11,9 +11,23 @@ When run from the baked-in ISO, the installer uses the repo inside the ISO and d
 
 ## Install to USB or Internal Disk
 
-The installer can target any disk. For a portable persistent OS, choose a dedicated USB 3.0 drive (32GB+) and install to it; for a fixed machine, choose the internal disk. The layout is GPT with a 1 MiB BIOS boot partition, a 512 MiB EFI partition, and a Btrfs root with separate `@home` and `@snapshots` subvolumes. GRUB is installed for both UEFI and legacy BIOS where possible.
+The installer can target any disk. For a portable persistent OS, choose a dedicated USB 3.0 drive (32GB+) and install to it; for a fixed machine, choose the internal disk. The default layout is GPT with a 1 MiB BIOS boot partition, a 512 MiB EFI partition, a 1 GiB unencrypted /boot, and the rest as a LUKS2 container holding a Btrfs root with separate `@home` and `@snapshots` subvolumes. Choose `n` at the "Encrypt disk?" prompt for an unencrypted install. GRUB is installed for both UEFI and legacy BIOS where possible.
 
-This is the persistent portable mode: a real installed system with snapshots and updates, not a hidden live overlay. It wipes the target, so back up first and double-check the device name.
+This is the persistent portable mode: a real installed system with snapshots and updates, not a hidden live overlay. It wipes the target, so back up first and double-check the device name. The installer asks for a Linux password and, when encryption is enabled, a separate LUKS passphrase; the LUKS passphrase is what unlocks the disk at boot.
+
+## Disk Encryption
+
+SAMos 1.5.1 encrypts the root volume by default. The installer creates a LUKS2 container (AES-XTS, Argon2id) on the final partition, opens it, and puts Btrfs inside it. `/boot` stays unencrypted so GRUB can read the kernel and initramfs without decrypting the root volume; your user data, `/home`, snapshots, and system files inside the root are encrypted. At boot, LUKS prompts for the passphrase before the system finishes mounting the root.
+
+This protects data when the laptop is powered off or the disk is removed. It does not protect a running/unlocked session or suspend-to-RAM, and a strong passphrase matters because an attacker with the disk can attack the LUKS header offline. Keep a recovery copy of the passphrase and be aware that losing it can mean losing the data. Use encrypted swap or avoid hibernation; the current setup uses zram swap and does not configure hibernation. For a stolen-laptop threat model, also use screen lock/suspend sensibly and consider Secure Boot/verified boot to reduce bootloader tampering.
+
+The live ISO includes `cryptsetup`, and the installed system gets it from `packages.txt`. Existing unencrypted installs are not converted automatically; back up and reinstall with the 1.5.1+ installer if you want encryption.
+
+## What's New in 1.5.1
+
+- Disk encryption by default: the installer creates a LUKS2 container (AES-XTS/Argon2id) around the Btrfs root, with a separate unencrypted 1 GiB `/boot` so GRUB does not need to decrypt the root volume.
+- The installer asks for a separate LUKS passphrase and passes `cryptdevice=UUID=...:samosroot root=/dev/mapper/samosroot` to GRUB; the `encrypt` mkinitcpio hook and a fresh initramfs are installed automatically.
+- The partition layout is now BIOS boot + EFI + `/boot` + root (encrypted or unencrypted), and the regression suite covers the new layout and encryption wiring: 71 checks.
 
 ## What's New in 1.5.0
 
@@ -21,7 +35,7 @@ This is the persistent portable mode: a real installed system with snapshots and
 - Docking display: default profile auto-layouts the first `DVI*` output at `0 0` and extends the laptop panel to the right, with a manual override and a display doctor.
 - DisplayLink: the live ISO builds `evdi` against the same `linux` package it ships and includes DisplayLink Manager; installs get `evdi-dkms`/`displaylink` from the AUR.
 - Hybrid GPT install: 1 MiB BIOS boot + 512 MiB EFI + Btrfs root, with GRUB for both UEFI and legacy BIOS, plus install safety checks (no live disk, no mounted targets, no partition targets).
-- Regression suite: 57 checks for manifests, display layouts, Wi-Fi secret quoting, installer safety strings, and partition layout.
+- Regression suite: 71 checks for manifests, display layouts, Wi-Fi secret quoting, installer safety strings, encryption wiring, and partition layout.
 
 ## Base Profiles (Live and Installed)
 
@@ -119,6 +133,7 @@ They cover syntax, the profile file manifest, DVI auto-layout, manual overrides,
 ## Before You Call It a Release
 
 - Build the ISO in a clean Arch container as root, then boot it in QEMU twice: OVMF for UEFI and SeaBIOS for legacy BIOS.
+- Test both installer paths on a virtual disk: encrypted default (LUKS prompt, `/boot` unencrypted, root unlock, snapshots, boot under both firmware modes) and `n` for the unencrypted fallback.
 - Test the live DVI/dock output, install-to-virtual-disk, boot the installed system under both firmware modes, and exercise the menu entries, Wi-Fi, clipboard, update/snapshot, and rollback paths.
 - Verify the local `ytui-music` build on a clean Arch system with current `rust`/`openssl`; it is not built during this host's checks (`cargo` is not installed here), and `EXTRA_AUR` entries are installed by `configure.sh`/updates, not baked into the live ISO.
 

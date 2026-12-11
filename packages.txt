@@ -6,6 +6,7 @@ linux-firmware
 networkmanager
 openssh
 btrfs-progs
+cryptsetup
 snapper
 snap-pac
 grub

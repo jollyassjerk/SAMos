@@ -37,7 +37,7 @@ bash /root/SAMos/bin/samos-install-files --repo /root/SAMos --root /
 # System-level SAMos Branding
 cat <<'EOF' > /etc/os-release
 NAME="SAMos"
-PRETTY_NAME="SAMos 1.5.0 (Docking)"
+PRETTY_NAME="SAMos 1.5.1 (Docking)"
 ID=samos
 ID_LIKE=arch
 BUILD_ID=rolling
@@ -54,13 +54,40 @@ cat <<'EOF' > /etc/issue
   / ___|  / \  |  \/  | / _ \  / ___|
   \\___ \ / _ \ | |\/| || | | | \\___ \
    ___) / ___ \| |  | || |_| |  ___) |
-  |____/_/   \_\_|  |_| \___/  |____/  v1.5.0 (Docking)
+  |____/_/   \_\_|  |_| \___/  |____/  v1.5.1 (Docking)
 \e[0;32m
  [AUTHORIZED ACCESS ONLY // KERNEL \\r // TTY \\l]
 \e[0m
 EOF
 
 # Bootloader + Retro Green GRUB Theme
+# Full-disk encryption: installer creates LUKS2 on the root partition and
+# passes cryptdevice/root=/dev/mapper/samosroot on the kernel command line.
+# /boot stays unencrypted so GRUB does not need to decrypt the root volume.
+if [[ "${ENCRYPTED:-no}" == "yes" ]]; then
+    if [[ -z "${LUKS_UUID:-}" || -z "${LUKS_NAME:-}" ]]; then
+        echo "ERROR: encrypted install is missing LUKS_UUID/LUKS_NAME" >&2
+        exit 1
+    fi
+    if ! grep -q '^HOOKS=' /etc/mkinitcpio.conf; then
+        echo 'HOOKS=(base udev autodetect modconf block encrypt filesystems keyboard fsck)' > /etc/mkinitcpio.conf
+    else
+        sed -i 's/^HOOKS=.*/HOOKS=(base udev autodetect modconf block encrypt filesystems keyboard fsck)/' /etc/mkinitcpio.conf
+    fi
+    CMDLINE="cryptdevice=UUID=${LUKS_UUID}:${LUKS_NAME} root=/dev/mapper/${LUKS_NAME} rootfstype=btrfs rootflags=subvol=@"
+else
+    CMDLINE="rootfstype=btrfs rootflags=subvol=@"
+fi
+if grep -q '^GRUB_CMDLINE_LINUX=' /etc/default/grub; then
+    sed -i "s|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"${CMDLINE}\"|" /etc/default/grub
+else
+    printf 'GRUB_CMDLINE_LINUX="%s"\n' "$CMDLINE" >> /etc/default/grub
+fi
+
+if [[ "${ENCRYPTED:-no}" == "yes" ]]; then
+    mkinitcpio -P
+fi
+
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="SAMos"/' /etc/default/grub
 grep -q "^GRUB_COLOR_NORMAL" /etc/default/grub || echo 'GRUB_COLOR_NORMAL="light-green/black"' >> /etc/default/grub
 grep -q "^GRUB_COLOR_HIGHLIGHT" /etc/default/grub || echo 'GRUB_COLOR_HIGHLIGHT="black/light-green"' >> /etc/default/grub

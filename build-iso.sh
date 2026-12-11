@@ -57,6 +57,7 @@ cat <<'PKGEOF' >> "$PROFILE/packages.x86_64"
 linux
 git
 btrfs-progs
+cryptsetup
 networkmanager
 pipewire
 pipewire-pulse

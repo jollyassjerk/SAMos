@@ -15,10 +15,17 @@ fi
 # so install failures are recoverable after reboot.
 LOG=/tmp/samos-install.log
 exec > >(tee -a "$LOG") 2>&1
+LUKS_NAME=""
 cleanup() {
-    # Never leave the temporary root password behind on the target.
-    rm -f /mnt/root/install_vars.env /tmp/samos-pacman.conf
+    # Preserve the log, then never leave the temporary root password behind.
     cp "$LOG" /mnt/var/log/samos-install.log 2>/dev/null || true
+    rm -f /mnt/root/install_vars.env /tmp/samos-pacman.conf
+    if mountpoint -q /mnt 2>/dev/null; then
+        umount -R /mnt 2>/dev/null || true
+    fi
+    if [[ -n "${LUKS_NAME:-}" ]]; then
+        cryptsetup close "$LUKS_NAME" 2>/dev/null || true
+    fi
 }
 trap cleanup EXIT
 
@@ -28,7 +35,7 @@ echo '  / ___|  / \  |  \/  | / _ \  / ___| '
 echo '  \___ \ / _ \ | |\/| || | | | \___ \ '
 echo '   ___) / ___ \| |  | || |_| |  ___) |'
 echo '  |____/_/   \_\_|  |_| \___/  |____/ '
-echo "     SAMos v1.5.0 UNIVERSAL NET-BOOTSTRAPPER"
+echo "     SAMos v1.5.1 UNIVERSAL NET-BOOTSTRAPPER"
 echo "=========================================="
 
 if [[ $EUID -ne 0 ]]; then
@@ -70,6 +77,28 @@ echo ""
 read -rp "Enter hostname [default: samos]: " HOSTNAME < /dev/tty
 HOSTNAME=${HOSTNAME:-samos}
 
+read -rp "Encrypt disk? [Y/n]: " ENCRYPT_ANSWER < /dev/tty
+ENCRYPT_ANSWER=${ENCRYPT_ANSWER:-Y}
+if [[ "$ENCRYPT_ANSWER" =~ ^[Nn](o)?$ ]]; then
+    ENCRYPTED=no
+else
+    ENCRYPTED=yes
+fi
+
+DISK_PASSPHRASE=""
+if [[ "$ENCRYPTED" == "yes" ]]; then
+    read -rsp "Enter disk encryption passphrase: " DISK_PASSPHRASE < /dev/tty
+    echo ""
+    [[ -n "$DISK_PASSPHRASE" ]] || { echo "Error: empty encryption passphrase" >&2; exit 1; }
+    read -rsp "Repeat disk encryption passphrase: " DISK_PASSPHRASE2 < /dev/tty
+    echo ""
+    [[ "$DISK_PASSPHRASE" == "$DISK_PASSPHRASE2" ]] || {
+        echo "Error: encryption passphrases do not match" >&2
+        exit 1
+    }
+    unset DISK_PASSPHRASE2
+fi
+
 if ! command -v pacstrap &>/dev/null; then
     echo "[*] Non-Arch live environment detected. Installing arch-install-scripts..."
     if command -v apt-get &>/dev/null; then
@@ -82,28 +111,84 @@ if ! command -v pacstrap &>/dev/null; then
     fi
 fi
 
-umount -R /mnt 2>/dev/null || true
-
-echo "[*] Partitioning $DISK (BIOS boot + EFI + Btrfs root)..."
-wipefs -af "$DISK"
-sgdisk -Z "$DISK"
-# 1 MiB BIOS boot partition for GRUB legacy/ BIOS boot; 512M EFI; rest root.
-sgdisk -n 1:0:+1M -t 1:216 -c 1:"BIOS" "$DISK"
-sgdisk -n 2:0:+512M -t 2:ef00 -c 2:"EFI" "$DISK"
-sgdisk -n 3:0:0     -t 3:8300 -c 3:"ROOT" "$DISK"
-partprobe "$DISK"
-sleep 2
-
-if [[ "$DISK" == *"nvme"* || "$DISK" == *"mmcblk"* ]]; then
-    PART_EFI="${DISK}p2"
-    PART_ROOT="${DISK}p3"
-else
-    PART_EFI="${DISK}2"
-    PART_ROOT="${DISK}3"
+if ! command -v cryptsetup &>/dev/null; then
+    echo "[*] Installing cryptsetup for the installer..."
+    if command -v pacman &>/dev/null; then
+        pacman -S --noconfirm cryptsetup
+    elif command -v apt-get &>/dev/null; then
+        apt-get update && apt-get install -y cryptsetup
+    elif command -v dnf &>/dev/null; then
+        dnf install -y cryptsetup
+    else
+        echo "Error: cryptsetup is required but no supported package manager was found." >&2
+        exit 1
+    fi
 fi
 
+umount -R /mnt 2>/dev/null || true
+
+if [[ "$ENCRYPTED" == "yes" ]]; then
+    echo "[*] Partitioning $DISK (BIOS + EFI + /boot + LUKS2 root)..."
+    wipefs -af "$DISK"
+    sgdisk -Z "$DISK"
+    # 1 MiB BIOS boot, 512 MiB EFI, 1 GiB unencrypted /boot, rest LUKS2 root.
+    sgdisk -n 1:0:+1M -t 1:216 -c 1:"BIOS" "$DISK"
+    sgdisk -n 2:0:+512M -t 2:ef00 -c 2:"EFI" "$DISK"
+    sgdisk -n 3:0:+1G -t 3:8300 -c 3:"BOOT" "$DISK"
+    sgdisk -n 4:0:0 -t 4:8309 -c 4:"CRYPT" "$DISK"
+    partprobe "$DISK"
+    sleep 2
+
+    if [[ "$DISK" == *"nvme"* || "$DISK" == *"mmcblk"* ]]; then
+        PART_EFI="${DISK}p2"
+        PART_BOOT="${DISK}p3"
+        PART_CRYPT="${DISK}p4"
+    else
+        PART_EFI="${DISK}2"
+        PART_BOOT="${DISK}3"
+        PART_CRYPT="${DISK}4"
+    fi
+
+    mkfs.ext4 -F "$PART_BOOT"
+    LUKS_NAME="samosroot"
+    echo "[*] Creating LUKS2 container (this can take a moment)..."
+    printf '%s\n' "$DISK_PASSPHRASE" | cryptsetup luksFormat \
+        --type luks2 --cipher aes-xts-plain64 --key-size 512 \
+        --hash sha512 --pbkdf argon2id --batch-mode --key-file - "$PART_CRYPT"
+    printf '%s\n' "$DISK_PASSPHRASE" | cryptsetup open \
+        --type luks2 --key-file - "$PART_CRYPT" "$LUKS_NAME"
+    PART_ROOT="/dev/mapper/$LUKS_NAME"
+    LUKS_UUID="$(blkid -s UUID -o value "$PART_CRYPT")"
+    mkfs.btrfs -f "$PART_ROOT"
+else
+    echo "[*] Partitioning $DISK (BIOS + EFI + /boot + Btrfs root)..."
+    wipefs -af "$DISK"
+    sgdisk -Z "$DISK"
+    # 1 MiB BIOS boot, 512 MiB EFI, 1 GiB /boot, rest Btrfs root.
+    sgdisk -n 1:0:+1M -t 1:216 -c 1:"BIOS" "$DISK"
+    sgdisk -n 2:0:+512M -t 2:ef00 -c 2:"EFI" "$DISK"
+    sgdisk -n 3:0:+1G -t 3:8300 -c 3:"BOOT" "$DISK"
+    sgdisk -n 4:0:0 -t 4:8300 -c 4:"ROOT" "$DISK"
+    partprobe "$DISK"
+    sleep 2
+
+    if [[ "$DISK" == *"nvme"* || "$DISK" == *"mmcblk"* ]]; then
+        PART_EFI="${DISK}p2"
+        PART_BOOT="${DISK}p3"
+        PART_ROOT="${DISK}p4"
+    else
+        PART_EFI="${DISK}2"
+        PART_BOOT="${DISK}3"
+        PART_ROOT="${DISK}4"
+    fi
+
+    mkfs.ext4 -F "$PART_BOOT"
+    mkfs.btrfs -f "$PART_ROOT"
+    LUKS_UUID=""
+fi
 mkfs.fat -F32 "$PART_EFI"
-mkfs.btrfs -f "$PART_ROOT"
+LUKS_NAME="${LUKS_NAME:-}"
+ROOT_UUID="$(blkid -s UUID -o value "$PART_ROOT")"
 
 mount "$PART_ROOT" /mnt
 btrfs subvolume create /mnt/@
@@ -112,7 +197,8 @@ btrfs subvolume create /mnt/@snapshots
 umount /mnt
 
 mount -o noatime,compress=zstd,subvol=@ "$PART_ROOT" /mnt
-mkdir -p /mnt/{boot/efi,home,.snapshots}
+mkdir -p /mnt/boot /mnt/home /mnt/.snapshots
+mount "$PART_BOOT" /mnt/boot
 mount -o noatime,compress=zstd,subvol=@home "$PART_ROOT" /mnt/home
 mount -o noatime,compress=zstd,subvol=@snapshots "$PART_ROOT" /mnt/.snapshots
 mount "$PART_EFI" /mnt/boot/efi
@@ -139,7 +225,7 @@ PCEOF
 pacman -Sy --noconfirm archlinux-keyring || true
 
 echo "[*] Bootstrapping base Arch system..."
-pacstrap -C /tmp/samos-pacman.conf -K /mnt base linux linux-firmware intel-ucode amd-ucode btrfs-progs networkmanager git sudo archlinux-keyring
+pacstrap -C /tmp/samos-pacman.conf -K /mnt base linux linux-firmware intel-ucode amd-ucode btrfs-progs cryptsetup networkmanager git sudo archlinux-keyring
 
 genfstab -U /mnt >> /mnt/etc/fstab
 
@@ -170,6 +256,10 @@ PASSWORD="$PASSWORD"
 HOSTNAME="$HOSTNAME"
 REPO_URL="$REPO_URL"
 DISK="$DISK"
+ENCRYPTED="$ENCRYPTED"
+LUKS_UUID="$LUKS_UUID"
+LUKS_NAME="$LUKS_NAME"
+ROOT_UUID="$ROOT_UUID"
 EOF
 chmod 600 /mnt/root/install_vars.env
 
@@ -178,6 +268,9 @@ arch-chroot /mnt /root/SAMos/configure.sh
 
 rm -f /mnt/root/install_vars.env /tmp/samos-pacman.conf
 umount -R /mnt
-echo "[+] SAMos v1.5.0 installation complete! Rebooting in 5 seconds..."
+if [[ -n "${LUKS_NAME:-}" ]]; then
+    cryptsetup close "$LUKS_NAME" || true
+fi
+echo "[+] SAMos v1.5.1 installation complete! Rebooting in 5 seconds..."
 sleep 5
 reboot

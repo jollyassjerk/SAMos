@@ -30,6 +30,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Regression tests
+        run: bash tests/run-tests.sh
+
       - name: Build ISO
         run: |
           chmod +x build-iso.sh

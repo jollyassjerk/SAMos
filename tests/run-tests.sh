@@ -201,8 +201,32 @@ check "build-iso refuses evdi build without kernel build dir" \
     grep -q '! -d "/usr/lib/modules/$KVER/build"' "$ROOT/build-iso.sh"
 check "install.sh refuses partition as install target" \
     grep -q 'not a whole disk' "$ROOT/install.sh"
+check "install.sh defaults to disk encryption" \
+    grep -q 'Encrypt disk? \[Y/n\]' "$ROOT/install.sh"
+check "install.sh creates a LUKS2 root" \
+    grep -q 'cryptsetup luksFormat' "$ROOT/install.sh"
+check "installer marks the LUKS partition" \
+    grep -q '4:8309' "$ROOT/install.sh"
+check "install.sh asks for a repeatable LUKS passphrase" \
+    grep -q 'Repeat disk encryption passphrase' "$ROOT/install.sh"
+check "install.sh installs cryptsetup in target" \
+    grep -q 'btrfs-progs cryptsetup networkmanager' "$ROOT/install.sh"
+check "install.sh records LUKS variables for configure" \
+    grep -q 'LUKS_UUID="$LUKS_UUID"' "$ROOT/install.sh"
 check "install.sh removes temp credentials on exit" \
     grep -q 'rm -f /mnt/root/install_vars.env' "$ROOT/install.sh"
+check "configure.sh adds encrypt mkinitcpio hook" \
+    grep -q 'encrypt filesystems keyboard fsck' "$ROOT/configure.sh"
+check "configure.sh passes cryptdevice UUID to GRUB" \
+    grep -q 'cryptdevice=UUID=' "$ROOT/configure.sh"
+check "configure.sh sets the Btrfs root subvolume" \
+    grep -q 'rootflags=subvol=@' "$ROOT/configure.sh"
+check "configure.sh builds initramfs for encryption" \
+    grep -q 'mkinitcpio -P' "$ROOT/configure.sh"
+check "cryptsetup is in target packages" \
+    grep -qx 'cryptsetup' "$ROOT/packages.txt"
+check "cryptsetup is in the live ISO" \
+    grep -qx 'cryptsetup' "$ROOT/build-iso.sh"
 check "samos-update refuses a dirty repo" \
     grep -q 'Local changes detected' "$ROOT/bin/samos-update"
 check "samos-update installs profile extras" \
@@ -211,30 +235,37 @@ check "samos-update installs profile extras" \
 # --- partition layout ---------------------------------------------------------
 if command -v sgdisk >/dev/null && command -v wipefs >/dev/null; then
     IMG="$TMP/disk.img"
-    truncate -s 1G "$IMG"
+    truncate -s 4G "$IMG"
     wipefs -af "$IMG" >/dev/null 2>&1 || true
     sgdisk -Z "$IMG" >/dev/null
-    # Mirror install.sh's GPT layout: BIOS boot, EFI, root.
+    # Mirror install.sh's GPT layout: BIOS boot, EFI, /boot, root.
     sgdisk -n 1:0:+1M -t 1:216 -c 1:BIOS "$IMG" >/dev/null
     sgdisk -n 2:0:+512M -t 2:ef00 -c 2:EFI "$IMG" >/dev/null
-    sgdisk -n 3:0:0 -t 3:8300 -c 3:ROOT "$IMG" >/dev/null
+    sgdisk -n 3:0:+1G -t 3:8300 -c 3:BOOT "$IMG" >/dev/null
+    sgdisk -n 4:0:0 -t 4:8300 -c 4:ROOT "$IMG" >/dev/null
     sgdisk --print "$IMG" > "$TMP/partitions.txt"
     check "partition layout has BIOS boot partition" grep -q 'BIOS' "$TMP/partitions.txt"
     check "partition layout has EFI partition" grep -q 'EFI' "$TMP/partitions.txt"
+    check "partition layout has /boot partition" grep -q 'BOOT' "$TMP/partitions.txt"
     check "partition layout has root partition" grep -q 'ROOT' "$TMP/partitions.txt"
+    check "partition layout has four partitions" \
+        bash -c '[ "$(grep -cE "^ *[0-9]+ " "$1")" -eq 4 ]' _ "$TMP/partitions.txt"
 elif command -v parted >/dev/null; then
     IMG="$TMP/disk.img"
-    truncate -s 1G "$IMG"
+    truncate -s 4G "$IMG"
     parted -s "$IMG" mklabel gpt >/dev/null
     parted -s "$IMG" mkpart BIOS 1MiB 2MiB >/dev/null
     parted -s "$IMG" set 1 bios_grub on >/dev/null
     parted -s "$IMG" mkpart EFI fat32 2MiB 514MiB >/dev/null
     parted -s "$IMG" set 2 esp on >/dev/null
-    parted -s "$IMG" mkpart ROOT ext4 514MiB 100% >/dev/null
+    parted -s "$IMG" mkpart BOOT ext4 514MiB 1536MiB >/dev/null
+    parted -s "$IMG" mkpart ROOT ext4 1536MiB 100% >/dev/null
     parted -s "$IMG" unit MiB print > "$TMP/partitions.txt"
-    check "partition layout has three partitions" bash -c '[ "$(grep -cE "^ *[0-9]+ " "$1")" -eq 3 ]' _ "$TMP/partitions.txt"
+    check "partition layout has four partitions" bash -c '[ "$(grep -cE "^ *[0-9]+ " "$1")" -eq 4 ]' _ "$TMP/partitions.txt"
     check "partition layout has BIOS boot flag" grep -q 'bios_grub' "$TMP/partitions.txt"
     check "partition layout has EFI flag" grep -q 'esp' "$TMP/partitions.txt"
+    check "partition layout has /boot partition" grep -q 'BOOT' "$TMP/partitions.txt"
+    check "partition layout has root partition" grep -q 'ROOT' "$TMP/partitions.txt"
 else
     printf 'skip partition layout (sgdisk/parted not available)\n'
 fi
