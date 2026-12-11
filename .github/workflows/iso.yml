@@ -23,7 +23,7 @@ jobs:
 
     steps:
       - name: Install build dependencies
-        run: pacman -Syu --noconfirm --needed archiso git sudo
+        run: pacman -Syu --noconfirm --needed archiso git sudo jq gdisk parted
 
       - name: Checkout
         uses: actions/checkout@v4
