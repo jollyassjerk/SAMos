@@ -26,10 +26,45 @@ id -u "$USERNAME" &>/dev/null || useradd -m -G wheel,audio,video,storage,lp -s /
 echo "$USERNAME:$PASSWORD" | chpasswd
 echo "%wheel ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/99-samos
 
+# --- Apple T2 detection & support -------------------------------------------
+# The T2 chip routes the keyboard, trackpad, Touch Bar, audio and internal
+# storage through apple-bce, which only the linux-t2 kernel provides. Detect
+# the chip and enable the arch-mact2 package repository so T2 packages can be
+# installed. lspci may not exist yet in the chroot, so fall back to DMI.
+T2=0
+if command -v lspci >/dev/null 2>&1 && lspci -nn -d 106b: 2>/dev/null | grep -qE '106b:(1801|1802)'; then
+    T2=1
+elif [[ -r /sys/class/dmi/id/product_name ]] && \
+     grep -qiE 'MacBookAir(8|9),|MacBookPro(15|16),' /sys/class/dmi/id/product_name 2>/dev/null; then
+    T2=1
+fi
+
+if [[ $T2 -eq 1 ]]; then
+    echo "[+] Apple T2 chip detected — enabling T2 support"
+    if ! grep -q '^\[arch-mact2\]' /etc/pacman.conf 2>/dev/null; then
+        cat >> /etc/pacman.conf <<'EOF'
+
+[arch-mact2]
+SigLevel = Never
+Server = https://mirror.funami.tech/arch-mact2/os/x86_64
+EOF
+    fi
+fi
+
 # Install official packages
 mapfile -t BASE_PKGS < /root/SAMos/packages.txt
 mapfile -t PROFILE_PKGS < <(printf '%s\n' "${EXTRA_PACKAGES[@]}" | sed '/^$/d')
 pacman -Syu --noconfirm --needed "${BASE_PKGS[@]}" "${PROFILE_PKGS[@]}"
+
+if [[ $T2 -eq 1 ]]; then
+    echo "[+] Installing T2 kernel, audio config, Wi-Fi firmware and fan daemon"
+    pacman -Sy --noconfirm --needed linux-t2 linux-t2-headers apple-t2-audio-config apple-bcm-firmware-fetcher t2fanrd || {
+        echo "WARNING: T2 packages unavailable from arch-mact2; T2 hardware may not work fully" >&2
+    }
+    # Boot the T2 kernel by default: drop the stock kernel so grub-mkconfig
+    # only offers linux-t2, which has apple-bce for the built-in keyboard.
+    pacman -Rdd --noconfirm linux 2>/dev/null || true
+fi
 
 # Bake the base profile's /etc files into the installed system.
 bash /root/SAMos/bin/samos-install-files --repo /root/SAMos --root /
@@ -78,13 +113,25 @@ if [[ "${ENCRYPTED:-no}" == "yes" ]]; then
 else
     CMDLINE="rootfstype=btrfs rootflags=subvol=@"
 fi
+if [[ $T2 -eq 1 ]]; then
+    CMDLINE="${CMDLINE} intel_iommu=on iommu=pt pm_async=off"
+fi
 if grep -q '^GRUB_CMDLINE_LINUX=' /etc/default/grub; then
     sed -i "s|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"${CMDLINE}\"|" /etc/default/grub
 else
     printf 'GRUB_CMDLINE_LINUX="%s"\n' "$CMDLINE" >> /etc/default/grub
 fi
 
-if [[ "${ENCRYPTED:-no}" == "yes" ]]; then
+if [[ $T2 -eq 1 ]]; then
+    # Force the T2 modules into the initramfs so the built-in keyboard works
+    # at the boot loader and LUKS passphrase prompt on T2 Macs.
+    if ! grep -q '^MODULES=' /etc/mkinitcpio.conf; then
+        echo 'MODULES=(t2bce_dma t2bce_core t2bce_vhci hid-appletb-kbd nvme apple_bl)' >> /etc/mkinitcpio.conf
+    else
+        sed -i 's/^MODULES=.*/MODULES=(t2bce_dma t2bce_core t2bce_vhci hid-appletb-kbd nvme apple_bl)/' /etc/mkinitcpio.conf
+    fi
+fi
+if [[ "${ENCRYPTED:-no}" == "yes" || $T2 -eq 1 ]]; then
     mkinitcpio -P
 fi
 
@@ -155,6 +202,9 @@ systemctl enable ly@tty1.service
 systemctl enable cups.service
 systemctl enable avahi-daemon.service
 systemctl enable grub-btrfsd.service
+if [[ $T2 -eq 1 ]]; then
+    systemctl enable t2fanrd.service 2>/dev/null || true
+fi
 systemctl enable "syncthing@${USERNAME}.service"
 ufw default deny incoming
 ufw default allow outgoing

@@ -194,9 +194,9 @@ check "wifi connects open network without a profile" grep -q 'device wifi connec
 check "wifi does not create a WPA profile for open network" bash -c '! grep -q "connection add" "$1"' _ "$NMCLI_LOG"
 
 check "build-iso installs matching linux/headers for evdi" \
-    grep -q 'pacman -Syu --noconfirm linux linux-headers' "$ROOT/build-iso.sh"
-check "build-iso includes linux in the ISO package list" \
-    grep -q '^linux$' "$ROOT/build-iso.sh"
+    grep -q 'pacman -Syu --noconfirm linux-t2 linux-t2-headers' "$ROOT/build-iso.sh"
+check "build-iso includes linux-t2 in the ISO package list" \
+    grep -q '^linux-t2$' "$ROOT/build-iso.sh"
 check "build-iso refuses evdi build without kernel build dir" \
     grep -q '! -d "/usr/lib/modules/$KVER/build"' "$ROOT/build-iso.sh"
 check "install.sh refuses partition as install target" \

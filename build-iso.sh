@@ -10,9 +10,21 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="/var/tmp/samos-iso-build"
 OUT_DIR="${REPO_DIR}/out"
 
-pacman -S --noconfirm --needed archiso git linux linux-headers base-devel curl unzip libdrm
+# Enable the arch-mact2 (Apple T2 Mac) package repository so the ISO can ship
+# the linux-t2 kernel, which provides the apple-bce driver required for the
+# T2 keyboard, trackpad, Touch Bar and audio to work out of the box.
+if ! grep -q '^\[arch-mact2\]' /etc/pacman.conf 2>/dev/null; then
+    cat >> /etc/pacman.conf <<'EOF'
+
+[arch-mact2]
+SigLevel = Never
+Server = https://mirror.funami.tech/arch-mact2/os/x86_64
+EOF
+    pacman -Sy --noconfirm
+fi
+pacman -S --noconfirm --needed archiso git linux-t2 linux-t2-headers base-devel curl unzip libdrm
 # Build the DisplayLink module against the same linux package the ISO will ship.
-pacman -Syu --noconfirm linux linux-headers
+pacman -Syu --noconfirm linux-t2 linux-t2-headers
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/work" "$OUT_DIR"
@@ -54,7 +66,7 @@ if [[ -d "$PROFILE/efiboot" ]]; then
 fi
 # -----------------------------------------------------------------------------
 cat <<'PKGEOF' >> "$PROFILE/packages.x86_64"
-linux
+linux-t2
 git
 btrfs-progs
 cryptsetup
@@ -92,6 +104,11 @@ bat
 fzf
 ripgrep
 openssh
+# Apple T2 support: audio config, Broadcom Wi-Fi/Bluetooth firmware fetcher
+# and the T2 fan daemon so a T2 MacBook Air works out of the box.
+apple-t2-audio-config
+apple-bcm-firmware-fetcher
+t2fanrd
 PKGEOF
 
 # Apply the base profile's extra packages and /etc files to the live image.
@@ -203,6 +220,28 @@ ln -sf ../displaylink.service "$AIROOTFS/usr/lib/systemd/system/multi-user.targe
 mkdir -p "$AIROOTFS/var/log/displaylink"
 echo "[+] DisplayLink stack staged (evdi $EVDI_VER for kernel $KVER)"
 # ─────────────────────────────────────────────────────────────────────────────
+
+# --- T2 Mac support: linux-t2 kernel + T2 modules in the ISO initramfs -------
+# The T2 chip routes the keyboard, trackpad, Touch Bar and audio through
+# apple-bce (t2bce_*), which only the linux-t2 kernel provides. Ship that
+# kernel, force its modules into the initramfs, and tell the boot entries to
+# use it plus T2-tuned kernel parameters so the live ISO boots with no network.
+mkdir -p "$PROFILE/airootfs/etc/mkinitcpio.conf.d"
+cat > "$PROFILE/airootfs/etc/mkinitcpio.conf.d/t2.conf" <<'EOF'
+# T2 Mac support: apple-bce provides keyboard/trackpad/Touch Bar/audio.
+MODULES=(t2bce_dma t2bce_core t2bce_vhci hid-appletb-kbd nvme apple_bl)
+EOF
+
+for f in "$PROFILE/syslinux/archiso_sys-linux.cfg" \
+         "$PROFILE/efiboot/loader/entries/01-archiso-linux.conf" \
+         "$PROFILE/efiboot/loader/entries/02-archiso-speech-linux.conf"; do
+    [[ -f "$f" ]] || continue
+    sed -i -E 's#vmlinuz-linux(-t2)?#vmlinuz-linux-t2#g' "$f"
+    sed -i -E 's#initramfs-linux(-t2)?\.img#initramfs-linux-t2.img#g' "$f"
+    if grep -qE '^(APPEND|options )' "$f"; then
+        sed -i -E "s/^(APPEND|options )(.*)/\1 \2 intel_iommu=on iommu=pt pm_async=off/" "$f"
+    fi
+done
 
 cat <<'BASHEOF' > "$LIVE_HOME/.bashrc"
 export PATH="$HOME/.local/bin:$PATH"
