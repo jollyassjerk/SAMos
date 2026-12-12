@@ -10,9 +10,15 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="/var/tmp/samos-iso-build"
 OUT_DIR="${REPO_DIR}/out"
 
-# Enable the arch-mact2 (Apple T2 Mac) package repository so the ISO can ship
-# the linux-t2 kernel, which provides the apple-bce driver required for the
-# T2 keyboard, trackpad, Touch Bar and audio to work out of the box.
+# --- Apple T2 package source -----------------------------------------------
+# The linux-t2 kernel (apple-bce: T2 keyboard/trackpad/Touch Bar/audio) and
+# T2 firmware/fan packages live in the community arch-mact2 repo. To build the
+# ISO reproducibly without depending on that external mirror at package-install
+# time, download the T2 packages once on the build host, build a local repo,
+# and point mkarchiso at it (mkarchiso copies /etc/pacman.conf into the build
+# workdir, so a file:// repo is resolved offline at airootfs install time).
+T2_REPO="$BUILD_DIR/t2-repo"
+mkdir -p "$T2_REPO"
 if ! grep -q '^\[arch-mact2\]' /etc/pacman.conf 2>/dev/null; then
     cat >> /etc/pacman.conf <<'EOF'
 
@@ -22,7 +28,23 @@ Server = https://mirror.funami.tech/arch-mact2/os/x86_64
 EOF
     pacman -Sy --noconfirm
 fi
-pacman -S --noconfirm --needed archiso git linux-t2 linux-t2-headers base-devel curl unzip libdrm
+# Download the T2 packages into the local repo (works on the build host).
+pacman -Sw --noconfirm --cachedir "$T2_REPO" \
+    linux-t2 linux-t2-headers apple-t2-audio-config apple-bcm-firmware-fetcher t2fanrd \
+    || true
+repo-add "$T2_REPO/samos-t2.db.tar.gz" "$T2_REPO"/*.pkg.tar.zst 2>/dev/null || true
+# mkarchiso copies /etc/pacman.conf into the build workdir; use only the
+# reliable local T2 repo there (drop the external HTTP mirror).
+sed -i '/^\[arch-mact2\]/,/^Server/d' /etc/pacman.conf
+if ! grep -q '^\[samos-t2\]' /etc/pacman.conf 2>/dev/null; then
+    cat >> /etc/pacman.conf <<EOF
+
+[samos-t2]
+SigLevel = Never
+Server = file://$T2_REPO
+EOF
+fi
+pacman -S --noconfirm --needed archiso git linux-t2 linux-t2-headers base-devel curl unzip libdrm pacman-contrib
 # Build the DisplayLink module against the same linux package the ISO will ship.
 pacman -Syu --noconfirm linux-t2 linux-t2-headers
 
