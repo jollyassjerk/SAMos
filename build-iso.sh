@@ -38,17 +38,26 @@ repo-add "$T2_REPO/samos-t2.db.tar.gz" "$T2_REPO"/*.pkg.tar.zst 2>/dev/null || t
 # symlink) so the airootfs install can sync it offline.
 rm -f "$T2_REPO/samos-t2.db"
 cp "$T2_REPO/samos-t2.db.tar.gz" "$T2_REPO/samos-t2.db"
-# mkarchiso copies /etc/pacman.conf into the build workdir; use only the
-# reliable local T2 repo there (drop the external HTTP mirror).
-sed -i '/arch-mact2/{N;N;d}' /etc/pacman.conf
-if ! grep -q '^\[samos-t2\]' /etc/pacman.conf 2>/dev/null; then
-    cat >> /etc/pacman.conf <<EOF
+# mkarchiso copies /etc/pacman.conf into the build workdir, so give it a
+# dedicated pacman.conf with only core/extra plus the local file:// samos-t2
+# repo (the external arch-mact2 mirror is unreliable at airootfs install time,
+# but is still used on the build host above to fetch the T2 packages).
+cat > /var/tmp/samos-mkarchiso-pacman.conf <<'EOF'
+[options]
+SigLevel = PackageRequired
+
+[core]
+Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch
+Server = https://mirrors.edge.kernel.org/archlinux/$repo/os/$arch
+
+[extra]
+Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch
+Server = https://mirrors.edge.kernel.org/archlinux/$repo/os/$arch
 
 [samos-t2]
 SigLevel = Never
-Server = file://$T2_REPO
+Server = file:///var/tmp/samos-t2-repo
 EOF
-fi
 pacman -S --noconfirm --needed archiso git linux-t2 linux-t2-headers base-devel curl unzip libdrm pacman-contrib
 # Build the DisplayLink module against the same linux package the ISO will ship.
 pacman -Syu --noconfirm linux-t2 linux-t2-headers
@@ -281,7 +290,7 @@ BASHEOF
 
 sed -i '/file_permissions=(/a \  ["/home/live"]="1000:1000:755"\n  ["/home/live/"]="1000:1000:755"\n  ["/usr/local/bin/install-samos"]="0:0:755"' "$PROFILE/profiledef.sh"
 
-mkarchiso -v -w "$BUILD_DIR/work" -o "$OUT_DIR" "$PROFILE"
+mkarchiso -v -C /var/tmp/samos-mkarchiso-pacman.conf -w "$BUILD_DIR/work" -o "$OUT_DIR" "$PROFILE"
 
 rm -rf "$BUILD_DIR"
 echo "[+] Build complete! ISO saved in: $OUT_DIR"
