@@ -39,7 +39,7 @@ repo-add "$T2_REPO/samos-t2.db.tar.gz" "$T2_REPO"/*.pkg.tar.zst 2>/dev/null || t
 cp "$T2_REPO/samos-t2.db.tar.gz" "$T2_REPO/samos-t2.db"
 # mkarchiso copies /etc/pacman.conf into the build workdir; use only the
 # reliable local T2 repo there (drop the external HTTP mirror).
-sed -i '/^\[arch-mact2\]/,/^Server/d' /etc/pacman.conf
+sed -i '/arch-mact2/{N;N;d}' /etc/pacman.conf
 if ! grep -q '^\[samos-t2\]' /etc/pacman.conf 2>/dev/null; then
     cat >> /etc/pacman.conf <<EOF
 
