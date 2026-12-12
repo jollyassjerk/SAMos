@@ -34,6 +34,7 @@ pacman -Sw --noconfirm --cachedir "$T2_REPO" \
     linux-t2 linux-t2-headers apple-t2-audio-config apple-bcm-firmware-fetcher t2fanrd \
     || true
 repo-add "$T2_REPO/samos-t2.db.tar.gz" "$T2_REPO"/*.pkg.tar.zst 2>/dev/null || true
+ln -sf "samos-t2.db.tar.gz" "$T2_REPO/samos-t2.db"
 # mkarchiso copies /etc/pacman.conf into the build workdir; use only the
 # reliable local T2 repo there (drop the external HTTP mirror).
 sed -i '/^\[arch-mact2\]/,/^Server/d' /etc/pacman.conf
