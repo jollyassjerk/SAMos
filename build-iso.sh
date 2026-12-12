@@ -17,7 +17,8 @@ OUT_DIR="${REPO_DIR}/out"
 # time, download the T2 packages once on the build host, build a local repo,
 # and point mkarchiso at it (mkarchiso copies /etc/pacman.conf into the build
 # workdir, so a file:// repo is resolved offline at airootfs install time).
-T2_REPO="$BUILD_DIR/t2-repo"
+T2_REPO="/var/tmp/samos-t2-repo"
+rm -rf "$T2_REPO"
 mkdir -p "$T2_REPO"
 if ! grep -q '^\[arch-mact2\]' /etc/pacman.conf 2>/dev/null; then
     cat >> /etc/pacman.conf <<'EOF'
