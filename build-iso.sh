@@ -45,6 +45,7 @@ cp "$T2_REPO/samos-t2.db.tar.gz" "$T2_REPO/samos-t2.db"
 cat > /var/tmp/samos-mkarchiso-pacman.conf <<'EOF'
 [options]
 SigLevel = PackageRequired
+Architecture = auto
 
 [core]
 Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch
