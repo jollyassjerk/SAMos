@@ -44,7 +44,7 @@ cp "$T2_REPO/samos-t2.db.tar.gz" "$T2_REPO/samos-t2.db"
 # but is still used on the build host above to fetch the T2 packages).
 cat > /var/tmp/samos-mkarchiso-pacman.conf <<'EOF'
 [options]
-SigLevel = PackageRequired
+SigLevel = Never
 Architecture = auto
 
 [core]
