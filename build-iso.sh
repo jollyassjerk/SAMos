@@ -78,11 +78,18 @@ find "$PROFILE/efiboot" "$PROFILE/syslinux" -type f -exec sed -i 's/Arch Linux/S
 
 # --- SAMos boot branding -----------------------------------------------------
 # BIOS boot (syslinux): replace the stock arch splash with the SAMos logo.
+# Copy the PNG and add MENU BACKGROUND so syslinux actually displays it.
 SPLASH_HIT=""
 while IFS= read -r -d '' f; do
     cp "$REPO_DIR/assets/boot-splash.png" "$f"
     SPLASH_HIT="$SPLASH_HIT $f"
 done < <(find "$PROFILE/syslinux" -type f \( -iname 'splash*.png' -o -iname '*splash*.png' \) -print0)
+# Add MENU BACKGROUND + TITLE to every syslinux menu config so the splash shows.
+for cfg in "$PROFILE/syslinux"/*.cfg; do
+    [[ -f "$cfg" ]] || continue
+    grep -q '^MENU BACKGROUND' "$cfg" || sed -i '1i MENU BACKGROUND boot-splash.png' "$cfg"
+    grep -q '^MENU TITLE' "$cfg" || sed -i '1i MENU TITLE SAMos Live' "$cfg"
+done
 if [[ -z "$SPLASH_HIT" ]]; then
     echo "[!] No syslinux splash image found; syslinux menu will keep its stock background." >&2
     echo "    Files under syslinux/: $(find "$PROFILE/syslinux" -type f | tr '\n' ' ')" >&2
