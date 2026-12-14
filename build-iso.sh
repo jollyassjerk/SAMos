@@ -232,7 +232,11 @@ chmod +x "$LIVE_HOME/.local/bin/"*
 mkdir -p "$PROFILE/airootfs/etc/mkinitcpio.conf.d"
 cat > "$PROFILE/airootfs/etc/mkinitcpio.conf.d/t2.conf" <<'EOF'
 # T2 Mac support: apple-bce provides keyboard/trackpad/Touch Bar/audio.
-MODULES=(t2bce_dma t2bce_core t2bce_vhci hid-appletb-kbd nvme apple_bl)
+# The t2linux kernel ships these as t2bce_* modules. force_drivers ensures
+# they are included in the initramfs even if modprobe can't resolve them at
+# build time (needed for keyboard at the LUKS passphrase prompt).
+MODULES=(t2bce_dma t2bce_core t2bce_vhci hid_appletb_kbd nvme apple_bl)
+force_drivers=(t2bce_dma t2bce_core t2bce_vhci hid_appletb_kbd)
 EOF
 
 for f in "$PROFILE/syslinux/archiso_sys-linux.cfg" \

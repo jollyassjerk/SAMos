@@ -1,5 +1,4 @@
 base
-base-devel
 linux
 linux-firmware
 networkmanager
@@ -78,9 +77,6 @@ usbutils
 thunar
 pavucontrol
 wtype
-cmatrix
-asciiquarium
-lolcat
 cava
 mpv
 # Forensics / media recovery tooling
