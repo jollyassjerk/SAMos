@@ -10,7 +10,7 @@
 set -euo pipefail
 
 CATEGORIES=(
-    "media:audacity kdenlive obsidian yt-dlp"
+    "media:audacity kdenlive obsidian yt-dlp noto-fonts-emoji cups cups-pdf system-config-printer"
     "dev:cargo git github-cli"
     "net:curl wget rsync nmap bind traceroute mtr whois tcpdump impala wayvnc"
     "sync:syncthing"
