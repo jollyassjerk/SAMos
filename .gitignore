@@ -1,5 +1,7 @@
 /out/
 *.pkg.tar.*
+*.iso
+*.iso.sha256
 /pkg/*/main.tar.gz
 /pkg/*/src/
 /pkg/*/pkg/

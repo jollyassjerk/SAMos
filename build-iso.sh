@@ -174,7 +174,10 @@ mkdir -p "$PROFILE/airootfs/etc/polkit-1/rules.d"
 cp "$REPO_DIR/system/etc/polkit-1/rules.d/49-samos-networkmanager.rules" \
    "$PROFILE/airootfs/etc/polkit-1/rules.d/49-samos-networkmanager.rules"
 chmod 644 "$PROFILE/airootfs/etc/polkit-1/rules.d/49-samos-networkmanager.rules"
-rm -rf "$PROFILE/airootfs/opt/SAMos/.git" "$PROFILE/airootfs/opt/SAMos/out"
+rm -rf "$PROFILE/airootfs/opt/SAMos/.git" "$PROFILE/airootfs/out"
+# Never ship ISO images (or their checksums) inside the live ISO itself.
+find "$PROFILE/airootfs/opt/SAMos" -name '*.iso' -delete 2>/dev/null || true
+find "$PROFILE/airootfs/opt/SAMos" -name '*.iso.sha256' -delete 2>/dev/null || true
 
 mkdir -p "$PROFILE/airootfs/usr/local/bin"
 # Installer always runs the copy baked into the ISO — never fetches code from the network.
