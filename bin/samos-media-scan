@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# samos-media-scan
+# Forensics tool: scan mounted disks for media files (images, video, audio)
+# while excluding system directories (Windows icons, /usr, /boot, etc.).
+# Results are listed by category and can be opened in feh (images) or mpv
+# (video/audio).
+#
+# Usage:
+#   samos-media-scan          # interactive: pick disk, then category
+#   samos-media-scan /dev/sdb1 # scan a specific partition
+set -euo pipefail
+
+# Extensions we care about, case-insensitive.
+IMG_EXT="jpg jpeg png gif bmp tiff tif webp raw cr2 nef arw dng heic heif svg"
+VID_EXT="mp4 mkv avi mov wmv flv webm m4v mpg mpeg 3gp ogv"
+AUD_EXT="mp3 wav flac aac ogg m4a wma aiff alac opus"
+
+# System directories to exclude from scanning.
+EXCLUDE_DIRS=(
+    "/usr" "/boot" "/efi" "/EFI" "/Windows" "/windows" "/WINNT" "/winnt"
+    "/proc" "/sys" "/dev" "/run" "/tmp" "/var" "/etc" "/root" "/lib" "/lib64" "/bin" "/sbin"
+    "/Program Files" "/Program Files (x86)" "/ProgramData"
+    "/\$Recycle.Bin" "/System Volume Information" "/bootmgr" "/BOOTMGR"
+    "/ntldr" "/NTLDR" "/pagefile.sys" "/swapfile" "/hiberfil.sys"
+)
+
+scan_disk() {
+    local mountpoint="$1"
+
+    echo ""
+    echo "=== Scanning $mountpoint ==="
+    echo "    (excluding system directories)"
+    echo ""
+
+    # Build find exclude arguments: prune system dirs so we don't descend into them.
+    local find_args=()
+    for d in "${EXCLUDE_DIRS[@]}"; do
+        find_args+=(-path "$d" -prune -o)
+    done
+
+    local img_list vid_list aud_list
+    img_list="$(find "$mountpoint" "${find_args[@]}" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.tiff' -o -iname '*.tif' -o -iname '*.webp' -o -iname '*.raw' -o -iname '*.cr2' -o -iname '*.nef' -o -iname '*.arw' -o -iname '*.dng' -o -iname '*.heic' -o -iname '*.heif' -o -iname '*.svg' \) 2>/dev/null | sort)" || true
+    vid_list="$(find "$mountpoint" "${find_args[@]}" -type f \( -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.avi' -o -iname '*.mov' -o -iname '*.wmv' -o -iname '*.flv' -o -iname '*.webm' -o -iname '*.m4v' -o -iname '*.mpg' -o -iname '*.mpeg' -o -iname '*.3gp' -o -iname '*.ogv' \) 2>/dev/null | sort)" || true
+    aud_list="$(find "$mountpoint" "${find_args[@]}" -type f \( -iname '*.mp3' -o -iname '*.wav' -o -iname '*.flac' -o -iname '*.aac' -o -iname '*.ogg' -o -iname '*.m4a' -o -iname '*.wma' -o -iname '*.aiff' -o -iname '*.alac' -o -iname '*.opus' \) 2>/dev/null | sort)" || true
+
+    local img_count vid_count aud_count
+    img_count="$(printf '%s\n' "$img_list" | grep -c . 2>/dev/null || echo 0)"
+    vid_count="$(printf '%s\n' "$vid_list" | grep -c . 2>/dev/null || echo 0)"
+    aud_count="$(printf '%s\n' "$aud_list" | grep -c . 2>/dev/null || echo 0)"
+
+    echo "Images:  $img_count"
+    echo "Video:   $vid_count"
+    echo "Audio:   $aud_count"
+    echo ""
+
+    if [[ "$img_count" -gt 0 ]]; then
+        echo "--- Images ---"
+        printf '%s\n' "$img_list" | head -50
+        if [[ "$img_count" -gt 50 ]]; then echo "    ... and $((img_count - 50)) more"; fi
+        echo ""
+    fi
+    if [[ "$vid_count" -gt 0 ]]; then
+        echo "--- Video ---"
+        printf '%s\n' "$vid_list" | head -50
+        if [[ "$vid_count" -gt 50 ]]; then echo "    ... and $((vid_count - 50)) more"; fi
+        echo ""
+    fi
+    if [[ "$aud_count" -gt 0 ]]; then
+        echo "--- Audio ---"
+        printf '%s\n' "$aud_list" | head -50
+        if [[ "$aud_count" -gt 50 ]]; then echo "    ... and $((aud_count - 50)) more"; fi
+        echo ""
+    fi
+
+    if [[ "$img_count" -eq 0 && "$vid_count" -eq 0 && "$aud_count" -eq 0 ]]; then
+        echo "No media files found on $mountpoint."
+    fi
+
+    # Store lists in temp files for later opening.
+    printf '%s\n' "$img_list" > /tmp/samos-media-images.txt 2>/dev/null || true
+    printf '%s\n' "$vid_list" > /tmp/samos-media-video.txt 2>/dev/null || true
+    printf '%s\n' "$aud_list" > /tmp/samos-media-audio.txt 2>/dev/null || true
+}
+
+list_mounts() {
+    lsblk -lnpo NAME,SIZE,MOUNTPOINT,FSTYPE 2>/dev/null | awk '$4 != "" && $4 != "/" && $4 != "/boot" { print }' || true
+}
+
+main() {
+    local target="${1:-}"
+
+    if [[ -n "$target" ]]; then
+        if [[ ! -d "/mnt/$target" && ! -d "$target" ]]; then
+            echo "Not a mount point: $target"
+            exit 1
+        fi
+        scan_disk "$target"
+        exit 0
+    fi
+
+    echo "=== SAMos Media Scan (Forensics) ==="
+    echo ""
+    echo "Mounted disks (excluding root / and /boot):"
+    list_mounts
+    echo ""
+    read -rp "Enter mount point or device to scan (e.g. /mnt/data or /dev/sdb1): " target
+
+    if [[ -z "$target" ]]; then
+        echo "No target given. Aborted."
+        exit 1
+    fi
+
+    # If it's a device, try to mount it.
+    if [[ "$target" == /dev/* ]]; then
+        local mp="/mnt/samos-scan-$(basename "$target")"
+        mkdir -p "$mp"
+        if ! mount "$target" "$mp" 2>/dev/null; then
+            echo "Could not mount $target. Try mounting it first, then pass the mount point."
+            exit 1
+        fi
+        trap "umount '$mp' 2>/dev/null; rmdir '$mp' 2>/dev/null" EXIT
+        target="$mp"
+    fi
+
+    scan_disk "$target"
+
+    echo ""
+    echo "Open results?"
+    echo "  i) Images in feh"
+    echo "  v) Video in mpv"
+    echo "  a) Audio in mpv"
+    echo "  q) Quit"
+    read -rp "Choice: " choice
+    case "$choice" in
+        i)
+            if [[ -s /tmp/samos-media-images.txt ]]; then
+                feh -F -Z -f /tmp/samos-media-images.txt &
+            else
+                echo "No images found."
+            fi
+            ;;
+        v)
+            if [[ -s /tmp/samos-media-video.txt ]]; then
+                mpv --playlist=/tmp/samos-media-video.txt &
+            else
+                echo "No video found."
+            fi
+            ;;
+        a)
+            if [[ -s /tmp/samos-media-audio.txt ]]; then
+                mpv --playlist=/tmp/samos-media-audio.txt &
+            else
+                echo "No audio found."
+            fi
+            ;;
+        q) exit 0 ;;
+    esac
+}
+
+main "$@"

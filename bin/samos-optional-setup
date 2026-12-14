@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# samos-optional-setup
+# Install optional packages after the live ISO has booted and the user has
+# connected to Wi-Fi. Keeps the base ISO lean; only pull in what you need.
+#
+# Usage:
+#   samos-optional-setup              # interactive menu
+#   samos-optional-setup --all        # install everything optional
+#   samos-optional-setup <category>   # install one category
+set -euo pipefail
+
+CATEGORIES=(
+    "media:audacity kdenlive obsidian yt-dlp"
+    "dev:cargo git github-cli"
+    "net:curl wget rsync nmap bind traceroute mtr whois tcpdump impala wayvnc"
+    "sync:syncthing"
+)
+
+install_cat() {
+    local name="$1" shift
+    local pkgs="$*"
+    echo "[+] Installing $name: $pkgs"
+    pacman -Sy --noconfirm --needed $pkgs
+}
+
+if [[ "${1:-}" == "--all" ]]; then
+    for entry in "${CATEGORIES[@]}"; do
+        local name="${entry%%:*}"
+        local pkgs="${entry#*:}"
+        install_cat "$name" $pkgs
+    done
+    exit 0
+fi
+
+if [[ -n "${1:-}" ]]; then
+    for entry in "${CATEGORIES[@]}"; do
+        local name="${entry%%:*}"
+        local pkgs="${entry#*:}"
+        if [[ "$name" == "$1" ]]; then
+            install_cat "$name" $pkgs
+            exit 0
+        fi
+    done
+    echo "Unknown category: $1"
+    echo "Available: media dev net sync"
+    exit 1
+fi
+
+echo "=== SAMos Optional Setup ==="
+echo "Pick a category to install (requires network):"
+for i in "${!CATEGORIES[@]}"; do
+    echo "  $((i+1))) ${CATEGORIES[$i]}"
+done
+echo "  a) All"
+echo "  q) Quit"
+read -rp "Choice: " choice
+case "$choice" in
+    a) samos-optional-setup --all ;;
+    q) exit 0 ;;
+    *)
+        local idx=$((choice - 1))
+        if [[ $idx -ge 0 && $idx -lt ${#CATEGORIES[@]} ]]; then
+            local entry="${CATEGORIES[$idx]}"
+            local name="${entry%%:*}"
+            local pkgs="${entry#*:}"
+            install_cat "$name" $pkgs
+        else
+            echo "Invalid choice."
+            exit 1
+        fi
+        ;;
+esac

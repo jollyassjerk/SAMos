@@ -5,4 +5,6 @@ profile/default.conf	/etc/samos/profile.conf	644
 system/etc/modules-load.d/t2.conf	/etc/modules-load.d/t2.conf	644
 bin/samos-displaylink-detect	/usr/local/bin/samos-displaylink-detect	755
 bin/samos-displaylink-setup	/usr/local/bin/samos-displaylink-setup	755
+bin/samos-optional-setup	/usr/local/bin/samos-optional-setup	755
+bin/samos-media-scan	/usr/local/bin/samos-media-scan	755
 system/etc/systemd/system/samos-displaylink-detect.service	/etc/systemd/system/samos-displaylink-detect.service	644

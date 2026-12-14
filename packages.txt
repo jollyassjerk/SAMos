@@ -1,6 +1,5 @@
 base
 base-devel
-cargo
 linux
 linux-firmware
 networkmanager
@@ -15,10 +14,6 @@ inotify-tools
 efibootmgr
 ufw
 zram-generator
-git
-github-cli
-curl
-wget
 stow
 pipewire
 pipewire-pulse
@@ -46,11 +41,6 @@ xdg-desktop-portal-wlr
 ttf-jetbrains-mono-nerd
 noto-fonts
 noto-fonts-emoji
-audacity
-kdenlive
-kate
-obsidian
-syncthing
 cups
 cups-pdf
 system-config-printer
@@ -58,8 +48,6 @@ nss-mdns
 avahi
 btop
 ncdu
-impala
-wayvnc
 bluetui
 wiremix
 jolt
@@ -80,16 +68,9 @@ less
 man-db
 unzip
 7zip
-rsync
-nmap
 iproute2
 iputils
-bind
 net-tools
-traceroute
-mtr
-whois
-tcpdump
 lsof
 strace
 pciutils
@@ -101,5 +82,9 @@ cmatrix
 asciiquarium
 lolcat
 cava
-yt-dlp
 mpv
+# Forensics / media recovery tooling
+exiftool
+feh
+ffmpegthumbnailer
+scalpel
