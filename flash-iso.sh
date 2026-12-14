@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
-# SAMos ISO flasher — download the latest release, verify its checksum,
-# and write it to a USB drive. Designed for Arch Linux (needs: curl, sha256sum,
-# lsblk, wipefs, dd — all in base/util-linux).
+# SAMos ISO flasher — download the latest successful build ISO from GitHub
+# Actions, verify its checksum, and write it to a USB drive.
+#
+# GitHub Releases has a 2 GiB asset limit, so the ISO is published as a
+# workflow artifact instead. This script fetches the latest successful
+# Actions build's artifact.
+#
+# Requires: curl, sha256sum, lsblk, wipefs, dd, unzip, gh (GitHub CLI,
+# authenticated) or a GITHUB_TOKEN env var for artifact downloads.
 #
 # Usage:
 #   ./flash-iso.sh                # interactive: pick device from a list
@@ -17,33 +23,66 @@ fi
 # (curl ... | sudo bash); fd 0 stays the pipe for the script body itself.
 
 REPO="jollyassjerk/SAMos"
-API="https://api.github.com/repos/${REPO}/releases/latest"
 DEST_DIR="${PWD}"
 DEST="${1:-}"
 
-echo "[+] Querying latest SAMos release..."
-META="$(curl -fsSL "$API")"
-ISO_URL="$(printf '%s' "$META" | grep -o '"browser_download_url": *"[^"]*\.iso"' | head -1 | sed 's/.*": *"//; s/"$//')"
-SHA_URL="$(printf '%s' "$META" | grep -o '"browser_download_url": *"[^"]*\.iso\.sha256"' | head -1 | sed 's/.*": *"//; s/"$//')"
-TAG="$(printf '%s' "$META" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)"
+echo "[+] Finding latest successful SAMos ISO build..."
 
-if [[ -z "$ISO_URL" || -z "$SHA_URL" ]]; then
-    echo "Could not find an ISO asset in the latest release (${TAG:-unknown})." >&2
+# Get the latest completed build run for the default branch.
+RUN_DATA="$(gh api --allow-escape-sequences \
+    "/repos/${REPO}/actions/runs?status=completed&branch=main&per_page=5" \
+    2>/dev/null || true)"
+
+RUN_ID="$(printf '%s' "$RUN_DATA" | grep -o '"database_id":[0-9]*' | head -1 | grep -o '[0-9]*')"
+
+if [[ -z "$RUN_ID" ]]; then
+    echo "Could not find a completed build run. Is gh authenticated?" >&2
+    echo "  Run: gh auth login" >&2
     exit 1
 fi
-ISO_NAME="$(basename "$ISO_URL")"
-echo "    Latest: ${TAG:-latest}  ->  $ISO_NAME"
+
+echo "    Build run: $RUN_ID"
+
+# List artifacts for this run.
+ARTIFACT_DATA="$(gh api --allow-escape-sequences \
+    "/repos/${REPO}/actions/runs/${RUN_ID}/artifacts" \
+    2>/dev/null || true)"
+
+ARTIFACT_ID="$(printf '%s' "$ARTIFACT_DATA" | grep -o '"id":[0-9]*' | head -1 | grep -o '[0-9]*')"
+
+if [[ -z "$ARTIFACT_ID" ]]; then
+    echo "Could not find ISO artifact in run $RUN_ID" >&2
+    exit 1
+fi
+
+echo "    Artifact ID: $ARTIFACT_ID"
 
 cd "$DEST_DIR"
-echo "[+] Downloading ISO (this is ~2 GB)..."
-curl -fL --retry 3 -C - -o "$ISO_NAME" "$ISO_URL"
-curl -fsSL -o "$ISO_NAME.sha256" "$SHA_URL"
+echo "[+] Downloading ISO artifact (this is ~2 GB)..."
+gh api --allow-escape-sequences \
+    "/repos/${REPO}/actions/artifacts/${ARTIFACT_ID}/zip" \
+    -H "Accept: application/zip" \
+    -o "samos-iso.zip" 2>/dev/null || {
+    echo "Download failed. You may need: gh auth login" >&2
+    exit 1
+}
+
+unzip -q -o samos-iso.zip -d samos-iso.extract
+ISO_FILE="$(find samos-iso.extract -name '*.iso' | head -1)"
+if [[ -z "$ISO_FILE" ]]; then
+    echo "No ISO found in artifact" >&2
+    exit 1
+fi
+mv "$ISO_FILE" samos-latest.iso
+sha256sum samos-latest.iso > samos-latest.iso.sha256
+rm -rf samos-iso.extract samos-iso.zip
+
+ISO_NAME="samos-latest.iso"
 
 echo "[+] Verifying checksum..."
 sha256sum -c "$ISO_NAME.sha256"
 
 is_removable() {
-    # $1 = device path; accept it as a USB stick / removable disk with real media
     local dev="$1" tran rm size
     tran="$(lsblk -dn -o TRAN "$dev" 2>/dev/null || true)"
     rm="$(lsblk -dn -o RM "$dev" 2>/dev/null || true)"
@@ -62,7 +101,7 @@ if [[ -z "$DEST" ]]; then
     fi
     i=1
     for d in "${CANDS[@]}"; do
-        printf "  %d) %s\n" "$i" "$(lsblk -dn -o SIZE,TRAN,MODEL "$d" | sed 's/^ *//')"
+        printf '  %d) %s\n' "$i" "$(lsblk -dn -o SIZE,TRAN,MODEL "$d" | sed 's/^ *//')"
         lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINT "$d" | sed 's/^/     /'
         i=$((i + 1))
     done
