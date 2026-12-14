@@ -55,8 +55,18 @@ jobs:
           echo "iso=$dest" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - name: Upload to release (versioned tags)
+      - name: Upload as workflow artifact (always available)
+        uses: actions/upload-artifact@v4
+        with:
+          name: samos-iso-${{ github.sha }}
+          path: |
+            ${{ steps.iso.outputs.iso }}
+            ${{ steps.iso.outputs.iso }}.sha256
+          retention-days: 14
+
+      - name: Upload to release (versioned tags, best-effort)
         if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.tag != ''
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.iso.outputs.tag }}
@@ -65,13 +75,3 @@ jobs:
           files: |
             ${{ steps.iso.outputs.iso }}
             ${{ steps.iso.outputs.iso }}.sha256
-
-      - name: Upload as workflow artifact (dry runs / non-tag builds)
-        if: ${{ !(startsWith(github.ref, 'refs/tags/') || github.event.inputs.tag != '') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: samos-iso-${{ github.sha }}
-          path: |
-            ${{ steps.iso.outputs.iso }}
-            ${{ steps.iso.outputs.iso }}.sha256
-          retention-days: 14
