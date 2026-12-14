@@ -3,3 +3,6 @@
 # Add one line per base file; keep secrets out of this repository.
 profile/default.conf	/etc/samos/profile.conf	644
 system/etc/modules-load.d/t2.conf	/etc/modules-load.d/t2.conf	644
+bin/samos-displaylink-detect	/usr/local/bin/samos-displaylink-detect	755
+bin/samos-displaylink-setup	/usr/local/bin/samos-displaylink-setup	755
+system/etc/systemd/system/samos-displaylink-detect.service	/etc/systemd/system/samos-displaylink-detect.service	644

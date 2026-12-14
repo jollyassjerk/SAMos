@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# samos-displaylink-setup
+# On-demand DisplayLink support for the SAMos live ISO.
+#
+# Detects DisplayLink USB hardware, then (if network is available) fetches and
+# installs evdi-dkms plus the DisplayLink Manager so USB docks drive extra
+# displays. Requires the user to have connected to Wi-Fi/ethernet first.
+#
+# Usage: samos-displaylink-setup
+set -euo pipefail
+
+FLAG="/run/samos/displaylink-detected"
+
+echo "=== SAMos DisplayLink Setup ==="
+
+# --- 1. Verify DisplayLink hardware is present ------------------------------
+if [[ ! -f "$FLAG" ]] && ! lsusb -d 17e9:* >/dev/null 2>&1 && ! lsusb 2>/dev/null | grep -qi 'displaylink'; then
+    echo "No DisplayLink USB hardware detected. Nothing to do."
+    exit 0
+fi
+
+# --- 2. Check network connectivity ------------------------------------------
+if ! ping -c1 -W2 archlinux.org >/dev/null 2>&1; then
+    echo "No network connectivity. Connect to Wi-Fi/ethernet first, then re-run."
+    echo "  Tip: use the samos-wifi menu or nmtui to connect."
+    exit 1
+fi
+
+# --- 3. Enable arch-mact2 repo for linux-t2-headers -------------------------
+if ! grep -q '^\[arch-mact2\]' /etc/pacman.conf 2>/dev/null; then
+    cat >> /etc/pacman.conf <<'EOF'
+
+[arch-mact2]
+SigLevel = Never
+Server = https://mirror.funami.tech/arch-mact2/os/x86_64
+EOF
+    pacman -Sy --noconfirm
+fi
+
+# --- 4. Install build deps and linux-t2-headers -----------------------------
+echo "[+] Installing linux-t2-headers and build tools..."
+pacman -Sy --noconfirm --needed linux-t2-headers base-devel git
+
+# --- 5. Build and install evdi-dkms from AUR --------------------------------
+EVDI_VER="1.15.1"
+TMPDIR_BUILD="$(mktemp -d)"
+trap 'rm -rf "$TMPDIR_BUILD"' EXIT
+
+echo "[+] Building evdi $EVDI_VER against running kernel..."
+curl -fsSL -o "$TMPDIR_BUILD/evdi.tar.gz" \
+    "https://github.com/DisplayLink/evdi/archive/refs/tags/v${EVDI_VER}.tar.gz"
+tar -xzf "$TMPDIR_BUILD/evdi.tar.gz" -C "$TMPDIR_BUILD"
+KVER="$(uname -r)"
+make -C "$TMPDIR_BUILD/evdi-${EVDI_VER}/module" KDIR="/usr/lib/modules/$KVER/build"
+mkdir -p /usr/lib/modules/$KVER/extra
+install -Dm644 "$TMPDIR_BUILD/evdi-${EVDI_VER}/module/evdi.ko" \
+    /usr/lib/modules/$KVER/extra/evdi.ko
+depmod "$KVER"
+
+# --- 6. Install DisplayLink Manager from Synaptics --------------------------
+echo "[+] Installing DisplayLink Manager..."
+DL_DIR="$(mktemp -d)"
+curl -fsSL -o "$DL_DIR/dl.zip" \
+    "https://www.synaptics.com/sites/default/files/exe_files/2026-10/DisplayLink%20USB%20Graphics%20Software%20for%20Ubuntu6.4-EXE.zip"
+( cd "$DL_DIR" && unzip -q dl.zip && chmod +x ./run/*.run && ./run/*.run --noexec --target dl --nox11 --noprogress )
+mkdir -p /usr/lib/displaylink /opt/displaylink
+install -Dm755 "$DL_DIR/dl/x64-ubuntu-1604/DisplayLinkManager" \
+    /usr/lib/displaylink/DisplayLinkManager
+install -Dm644 "$DL_DIR"/dl/*.spkg /usr/lib/displaylink/
+install -Dm755 "$DL_DIR/dl/DLSupportTool.sh" /usr/bin/DLSupportTool.sh
+
+for f in 99-displaylink.rules udev.sh displaylink.service displaylink-sleep.sh; do
+    curl -fsSL -o "/tmp/$f" \
+        "https://aur.archlinux.org/cgit/aur.git/plain/$f?h=displaylink"
+done
+install -Dm644 /tmp/99-displaylink.rules /usr/lib/udev/rules.d/99-displaylink.rules
+install -Dm755 /tmp/udev.sh /opt/displaylink/udev.sh
+install -Dm644 /tmp/displaylink.service /usr/lib/systemd/system/displaylink.service
+install -Dm755 /tmp/displaylink-sleep.sh /usr/lib/systemd/system-sleep/displaylink.sh
+systemctl enable displaylink.service 2>/dev/null || true
+
+# --- 7. Load evdi module ----------------------------------------------------
+if modprobe evdi 2>/dev/null; then
+    echo "[+] evdi module loaded."
+else
+    echo "[!] Could not auto-load evdi module. Reboot or run: modprobe evdi"
+fi
+
+echo ""
+echo "=== DisplayLink setup complete ==="
+echo "Connect your DisplayLink dock/adapter. The extra display should appear."
+echo "If it doesn't, reboot or run: systemctl start displaylink"

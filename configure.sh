@@ -66,6 +66,40 @@ if [[ $T2 -eq 1 ]]; then
     pacman -Rdd --noconfirm linux 2>/dev/null || true
 fi
 
+# --- DisplayLink detection (installed system) -------------------------------
+# If a DisplayLink USB graphics adapter is present, install evdi-dkms +
+# DisplayLink Manager from the AUR so the dock drives extra displays.
+# Not forced on every install — only when the hardware is actually attached.
+DL=0
+if lsusb -d 17e9:* >/dev/null 2>&1 || lsusb 2>/dev/null | grep -qi 'displaylink'; then
+    DL=1
+fi
+
+if [[ $DL -eq 1 ]]; then
+    echo "[+] DisplayLink hardware detected — installing DisplayLink support"
+    if ! grep -q '^\[arch-mact2\]' /etc/pacman.conf 2>/dev/null; then
+        cat >> /etc/pacman.conf <<'EOF'
+
+[arch-mact2]
+SigLevel = Never
+Server = https://mirror.funami.tech/arch-mact2/os/x86_64
+EOF
+    fi
+    pacman -Sy --noconfirm --needed base-devel git linux-t2-headers || true
+    # Build evdi-dkms from AUR against the running kernel.
+    DL_TMP="$(mktemp -d)"
+    trap 'rm -rf "$DL_TMP"' EXIT
+    if git clone https://aur.archlinux.org/evdi-dkms.git "$DL_TMP/evdi-dkms" 2>/dev/null; then
+        ( cd "$DL_TMP/evdi-dkms" && makepkg -si --noconfirm --needed ) || \
+            echo "WARNING: evdi-dkms AUR build failed; DisplayLink may not work" >&2
+    else
+        echo "WARNING: could not clone evdi-dkms from AUR" >&2
+    fi
+    # Enable the displaylink service if the unit file exists.
+    [[ -f /usr/lib/systemd/system/displaylink.service ]] && \
+        systemctl enable displaylink.service 2>/dev/null || true
+fi
+
 # Bake the base profile's /etc files into the installed system.
 bash /root/SAMos/bin/samos-install-files --repo /root/SAMos --root /
 

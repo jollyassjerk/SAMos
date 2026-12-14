@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# samos-displaylink-detect
+# Detects DisplayLink USB hardware at live-ISO boot. If found, leaves a flag
+# file so the user (or samos-displaylink-setup) knows to install DisplayLink
+# support on demand. Designed to run as a systemd service before sway starts.
+set -euo pipefail
+
+FLAG="/run/samos/displaylink-detected"
+mkdir -p /run/samos
+
+# DisplayLink USB vendor ID is 17e9. Some docks use bridged chipsets with other
+# IDs, but 17e9 covers the common DisplayLink-branded USB graphics adapters.
+if lsusb -d 17e9:* >/dev/null 2>&1 || lsusb 2>/dev/null | grep -qi 'displaylink'; then
+    touch "$FLAG"
+    echo "[samos-displaylink-detect] DisplayLink hardware detected."
+    echo "    Connect to the network, then run: samos-displaylink-setup"
+    echo "    Or ignore this message to keep the ISO lean."
+else
+    rm -f "$FLAG"
+fi

@@ -1,0 +1,12 @@
+[Unit]
+Description=Detect DisplayLink USB hardware at boot
+Before=display-manager.service
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/samos-displaylink-detect
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

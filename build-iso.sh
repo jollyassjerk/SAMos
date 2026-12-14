@@ -59,9 +59,9 @@ Server = https://mirrors.edge.kernel.org/archlinux/$repo/os/$arch
 SigLevel = Never
 Server = file:///var/tmp/samos-t2-repo
 EOF
-pacman -S --noconfirm --needed archiso git linux-t2 linux-t2-headers base-devel curl unzip libdrm pacman-contrib
-# Build the DisplayLink module against the same linux package the ISO will ship.
-pacman -Syu --noconfirm linux-t2 linux-t2-headers
+pacman -S --noconfirm --needed archiso git linux-t2 base-devel curl unzip libdrm pacman-contrib
+# Build host kernel matches the ISO kernel so any host-side tooling is consistent.
+pacman -Syu --noconfirm linux-t2
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/work" "$OUT_DIR"
@@ -188,6 +188,7 @@ GETTYEOF
 
 mkdir -p "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
 ln -sf /usr/lib/systemd/system/NetworkManager.service "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants/NetworkManager.service"
+ln -sf /etc/systemd/system/samos-displaylink-detect.service "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants/samos-displaylink-detect.service"
 
 echo "live:x:1000:1000:SAMos Live User:/home/live:/bin/bash" >> "$PROFILE/airootfs/etc/passwd"
 echo "live:x:1000:" >> "$PROFILE/airootfs/etc/group"
@@ -209,53 +210,11 @@ chmod +x "$LIVE_HOME/.local/bin/"*
 # /usr/local/bin/install-samos exists (live ISO only) — no patching needed.
 
 # --- DisplayLink (evdi + DisplayLink manager) --------------------------------
-# Builds the evdi module against the same kernel the ISO boots, and ships the
-# DisplayLink Manager so USB docks drive displays out of the box.
-EVDI_VER=1.15.1
-EVDI_SHA256=b120df303d14be09062157aab17a8598746c0caf2e076ff3388b4091186cf2d9
-DL_URL="https://www.synaptics.com/sites/default/files/exe_files/2026-10/DisplayLink%20USB%20Graphics%20Software%20for%20Ubuntu6.4-EXE.zip"
-DL_SHA256=7e1a81d2194a40b20de704cb3846d66cbfb1e7837e30de23455729ba14f0296d
-KVER="$(ls /usr/lib/modules | grep -E '^[0-9]' | head -n1)"
-if [[ -z "$KVER" || ! -d "/usr/lib/modules/$KVER/build" ]]; then
-    echo "Could not find a matching kernel build directory in /usr/lib/modules" >&2
-    exit 1
-fi
-echo "[+] Building evdi $EVDI_VER against kernel $KVER"
-curl -sL -o /tmp/evdi.tar.gz "https://github.com/DisplayLink/evdi/archive/refs/tags/v${EVDI_VER}.tar.gz"
-echo "$EVDI_SHA256  /tmp/evdi.tar.gz" | sha256sum -c -
-rm -rf "/tmp/evdi-${EVDI_VER}"
-tar -xzf "/tmp/evdi.tar.gz" -C /tmp
-make -C "/tmp/evdi-${EVDI_VER}/module" KDIR="/usr/lib/modules/$KVER/build"
-mkdir -p "$PROFILE/airootfs/usr/lib/modules/$KVER/extra"
-install -Dm644 "/tmp/evdi-${EVDI_VER}/module/evdi.ko" "$PROFILE/airootfs/usr/lib/modules/$KVER/extra/evdi.ko"
-depmod -b "$PROFILE/airootfs/usr" "$KVER" || depmod -b "$PROFILE/airootfs" "$KVER"
-make -C "/tmp/evdi-${EVDI_VER}/library"
-install -Dm644 "/tmp/evdi-${EVDI_VER}/library/libevdi.so.1.15.1" "$PROFILE/airootfs/usr/lib/libevdi.so.1.15.1"
-ln -sf libevdi.so.1.15.1 "$PROFILE/airootfs/usr/lib/libevdi.so.1"
-ln -sf libevdi.so.1.15.1 "$PROFILE/airootfs/usr/lib/libevdi.so"
-ldconfig -r "$PROFILE/airootfs" || true
-
-echo "[+] Installing DisplayLink Manager 6.4"
-DL_DIR=/tmp/displaylink-build
-rm -rf "$DL_DIR" && mkdir -p "$DL_DIR"
-curl -sL -o "$DL_DIR/dl.zip" "$DL_URL"
-echo "$DL_SHA256  $DL_DIR/dl.zip" | sha256sum -c -
-( cd "$DL_DIR" && unzip -q dl.zip && chmod +x ./run/*.run && ./run/*.run --noexec --target dl --nox11 --noprogress )
-AIROOTFS="$PROFILE/airootfs"
-install -Dm755 "$DL_DIR/dl/x64-ubuntu-1604/DisplayLinkManager" "$AIROOTFS/usr/lib/displaylink/DisplayLinkManager"
-install -Dm644 "$DL_DIR"/dl/*.spkg "$AIROOTFS/usr/lib/displaylink/"
-install -Dm755 "$DL_DIR/dl/DLSupportTool.sh" "$AIROOTFS/usr/bin/DLSupportTool.sh"
-for f in 99-displaylink.rules udev.sh displaylink.service displaylink-sleep.sh; do
-    curl -fsSL -o "$DL_DIR/$f" "https://aur.archlinux.org/cgit/aur.git/plain/$f?h=displaylink"
-done
-install -Dm644 "$DL_DIR/99-displaylink.rules" "$AIROOTFS/usr/lib/udev/rules.d/99-displaylink.rules"
-install -Dm755 "$DL_DIR/udev.sh"               "$AIROOTFS/opt/displaylink/udev.sh"
-install -Dm644 "$DL_DIR/displaylink.service"   "$AIROOTFS/usr/lib/systemd/system/displaylink.service"
-install -Dm755 "$DL_DIR/displaylink-sleep.sh"  "$AIROOTFS/usr/lib/systemd/system-sleep/displaylink.sh"
-mkdir -p "$AIROOTFS/usr/lib/systemd/system/multi-user.target.wants"
-ln -sf ../displaylink.service "$AIROOTFS/usr/lib/systemd/system/multi-user.target.wants/displaylink.service"
-mkdir -p "$AIROOTFS/var/log/displaylink"
-echo "[+] DisplayLink stack staged (evdi $EVDI_VER for kernel $KVER)"
+# NOT baked into the live ISO. DisplayLink hardware is detected at boot by
+# samos-displaylink-detect; if found, the user is offered to connect to the
+# network and run samos-displaylink-setup to fetch and install evdi-dkms +
+# DisplayLink Manager on demand. This keeps the ISO small enough for GitHub
+# Releases (< 2 GiB) while still supporting DisplayLink docks when present.
 # ─────────────────────────────────────────────────────────────────────────────
 
 # --- T2 Mac support: linux-t2 kernel + T2 modules in the ISO initramfs -------
