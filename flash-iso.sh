@@ -4,10 +4,9 @@
 #
 # GitHub Releases has a 2 GiB asset limit, so the ISO is published as a
 # workflow artifact instead. This script fetches the latest successful
-# Actions build's artifact.
+# Actions build's artifact using the public GitHub API (no auth required).
 #
-# Requires: curl, sha256sum, lsblk, wipefs, dd, unzip, gh (GitHub CLI,
-# authenticated) or a GITHUB_TOKEN env var for artifact downloads.
+# Requires: curl, sha256sum, lsblk, wipefs, dd, python3 (all in base)
 #
 # Usage:
 #   ./flash-iso.sh                # interactive: pick device from a list
@@ -23,32 +22,35 @@ fi
 # (curl ... | sudo bash); fd 0 stays the pipe for the script body itself.
 
 REPO="jollyassjerk/SAMos"
+API="https://api.github.com/repos/${REPO}"
 DEST_DIR="${PWD}"
 DEST="${1:-}"
 
 echo "[+] Finding latest successful SAMos ISO build..."
 
-# Get the latest completed build run for the default branch.
-RUN_DATA="$(gh api --allow-escape-sequences \
-    "/repos/${REPO}/actions/runs?status=completed&branch=main&per_page=5" \
-    2>/dev/null || true)"
+# Get the latest completed build run for the default branch (public API, no auth).
+RUN_DATA="$(curl -fsSL "${API}/actions/runs?status=completed&per_page=10" 2>/dev/null || true)"
 
-RUN_ID="$(printf '%s' "$RUN_DATA" | grep -o '"database_id":[0-9]*' | head -1 | grep -o '[0-9]*')"
+RUN_ID="$(printf '%s' "$RUN_DATA" | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+for r in d.get('workflow_runs',[]):
+    if r['name'] == 'Build ISO':
+        print(r['id'])
+        break
+" 2>/dev/null || true)"
 
 if [[ -z "$RUN_ID" ]]; then
-    echo "Could not find a completed build run. Is gh authenticated?" >&2
-    echo "  Run: gh auth login" >&2
+    echo "Could not find a completed build run." >&2
     exit 1
 fi
 
 echo "    Build run: $RUN_ID"
 
 # List artifacts for this run.
-ARTIFACT_DATA="$(gh api --allow-escape-sequences \
-    "/repos/${REPO}/actions/runs/${RUN_ID}/artifacts" \
-    2>/dev/null || true)"
+ARTIFACT_DATA="$(curl -fsSL "${API}/actions/runs/${RUN_ID}/artifacts" 2>/dev/null || true)"
 
-ARTIFACT_ID="$(printf '%s' "$ARTIFACT_DATA" | grep -o '"id":[0-9]*' | head -1 | grep -o '[0-9]*')"
+ARTIFACT_ID="$(printf '%s' "$ARTIFACT_DATA" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['artifacts'][0]['id'])" 2>/dev/null || true)"
 
 if [[ -z "$ARTIFACT_ID" ]]; then
     echo "Could not find ISO artifact in run $RUN_ID" >&2
@@ -59,15 +61,13 @@ echo "    Artifact ID: $ARTIFACT_ID"
 
 cd "$DEST_DIR"
 echo "[+] Downloading ISO artifact (this is ~2 GB)..."
-gh api --allow-escape-sequences \
-    "/repos/${REPO}/actions/artifacts/${ARTIFACT_ID}/zip" \
-    -H "Accept: application/zip" \
-    -o "samos-iso.zip" 2>/dev/null || {
-    echo "Download failed. You may need: gh auth login" >&2
+curl -fsSL -o samos-iso.zip -L \
+    "${API}/actions/artifacts/${ARTIFACT_ID}/zip" || {
+    echo "Download failed." >&2
     exit 1
 }
 
-unzip -q -o samos-iso.zip -d samos-iso.extract
+python3 -c "import zipfile; zipfile.ZipFile('samos-iso.zip').extractall('samos-iso.extract')"
 ISO_FILE="$(find samos-iso.extract -name '*.iso' | head -1)"
 if [[ -z "$ISO_FILE" ]]; then
     echo "No ISO found in artifact" >&2
