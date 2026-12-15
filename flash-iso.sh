@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
-# SAMos ISO flasher — download the latest successful build ISO from GitHub
-# Actions, verify its checksum, and write it to a USB drive.
+# SAMos ISO flasher — download the latest release ISO from GitHub Releases,
+# verify its checksum, and write it to a USB drive.
 #
-# GitHub Releases has a 2 GiB asset limit, so the ISO is published as a
-# workflow artifact instead. This script fetches the latest successful
-# Actions build's artifact using the public GitHub API (no auth required).
-#
-# Requires: curl, sha256sum, lsblk, wipefs, dd, python3 (all in base)
+# Requires: curl, sha256sum, lsblk, wipefs, dd (all in base/util-linux)
 #
 # Usage:
 #   ./flash-iso.sh                # interactive: pick device from a list
@@ -26,58 +22,26 @@ API="https://api.github.com/repos/${REPO}"
 DEST_DIR="${PWD}"
 DEST="${1:-}"
 
-echo "[+] Finding latest successful SAMos ISO build..."
+echo "[+] Finding latest SAMos release..."
 
-# Get the latest completed build run for the default branch (public API, no auth).
-RUN_DATA="$(curl -fsSL "${API}/actions/runs?status=completed&per_page=10" 2>/dev/null || true)"
+META="$(curl -fsSL "${API}/releases/latest" 2>/dev/null || true)"
 
-RUN_ID="$(printf '%s' "$RUN_DATA" | python3 -c "
-import json,sys
-d=json.load(sys.stdin)
-for r in d.get('workflow_runs',[]):
-    if r['name'] == 'Build ISO':
-        print(r['id'])
-        break
-" 2>/dev/null || true)"
+ISO_URL="$(printf '%s' "$META" | grep -o '"browser_download_url": *"[^"]*\.iso"' | head -1 | sed 's/.*"browser_download_url": *"//;s/"$//')"
+SHA_URL="$(printf '%s' "$META" | grep -o '"browser_download_url": *"[^"]*\.iso\.sha256"' | head -1 | sed 's/.*"browser_download_url": *"//;s/"$//')"
+TAG="$(printf '%s' "$META" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)"
 
-if [[ -z "$RUN_ID" ]]; then
-    echo "Could not find a completed build run." >&2
+if [[ -z "$ISO_URL" || -z "$SHA_URL" ]]; then
+    echo "Could not find an ISO asset in the latest release (${TAG:-unknown})." >&2
     exit 1
 fi
 
-echo "    Build run: $RUN_ID"
-
-# List artifacts for this run.
-ARTIFACT_DATA="$(curl -fsSL "${API}/actions/runs/${RUN_ID}/artifacts" 2>/dev/null || true)"
-
-ARTIFACT_ID="$(printf '%s' "$ARTIFACT_DATA" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['artifacts'][0]['id'])" 2>/dev/null || true)"
-
-if [[ -z "$ARTIFACT_ID" ]]; then
-    echo "Could not find ISO artifact in run $RUN_ID" >&2
-    exit 1
-fi
-
-echo "    Artifact ID: $ARTIFACT_ID"
+echo "    Latest: ${TAG:-latest}"
 
 cd "$DEST_DIR"
-echo "[+] Downloading ISO artifact (this is ~2 GB)..."
-curl -fsSL -o samos-iso.zip -L \
-    "${API}/actions/artifacts/${ARTIFACT_ID}/zip" || {
-    echo "Download failed." >&2
-    exit 1
-}
-
-python3 -c "import zipfile; zipfile.ZipFile('samos-iso.zip').extractall('samos-iso.extract')"
-ISO_FILE="$(find samos-iso.extract -name '*.iso' | head -1)"
-if [[ -z "$ISO_FILE" ]]; then
-    echo "No ISO found in artifact" >&2
-    exit 1
-fi
-mv "$ISO_FILE" samos-latest.iso
-sha256sum samos-latest.iso > samos-latest.iso.sha256
-rm -rf samos-iso.extract samos-iso.zip
-
-ISO_NAME="samos-latest.iso"
+ISO_NAME="$(basename "$ISO_URL")"
+echo "[+] Downloading ISO (this is ~1.4 GB)..."
+curl -fL --retry 3 -C - -o "$ISO_NAME" "$ISO_URL"
+curl -fsSL -o "$ISO_NAME.sha256" "$SHA_URL"
 
 echo "[+] Verifying checksum..."
 sha256sum -c "$ISO_NAME.sha256"
