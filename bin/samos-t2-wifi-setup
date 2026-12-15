@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# samos-t2-wifi-setup
+# Guide the user through installing Apple's Broadcom Wi-Fi firmware on T2 Macs.
+#
+# Apple does not allow redistribution of the Broadcom firmware blobs, so they
+# cannot be shipped in this ISO. They must be copied from a macOS installation
+# (or downloaded via the apple-bcm-firmware-fetcher if you have Ethernet).
+#
+# Usage: samos-t2-wifi-setup
+set -euo pipefail
+
+FW_DIR="/lib/firmware/brcm"
+FW_FILE="brcmfmac4377b3-pcie.apple,tahiti.bin"
+
+echo "=== SAMos T2 Wi-Fi Setup ==="
+echo ""
+
+# --- 1. Verify T2 hardware ---
+if ! lspci -nn -d 106b: 2>/dev/null | grep -qE '106b:(1801|1802)'; then
+    if ! grep -qiE 'MacBookAir(8|9),|MacBookPro(15|16),' /sys/class/dmi/id/product_name 2>/dev/null; then
+        echo "No Apple T2 chip detected. This script is for T2 Macs only."
+        exit 0
+    fi
+fi
+
+echo "[+] Apple T2 chip detected."
+
+# --- 2. Check if firmware already present ---
+if [[ -f "${FW_DIR}/${FW_FILE}" ]]; then
+    echo "[+] Broadcom firmware already present at ${FW_DIR}/${FW_FILE}"
+    if modprobe brcmfmac 2>/dev/null; then
+        echo "[+] brcmfmac module loaded."
+        sleep 2
+        ip link | grep -A2 wl
+    else
+        echo "[!] Firmware present but modprobe brcmfmac failed. Try rebooting."
+    fi
+    exit 0
+fi
+
+echo ""
+echo "Apple's Broadcom Wi-Fi firmware cannot be shipped in this ISO (proprietary)."
+echo "You must copy it from a macOS installation."
+echo ""
+echo "Step 1 — On macOS, copy this file to a USB stick:"
+echo "    /System/Library/Extensions/IO80211Family.kext/"
+echo "    Contents/PlugIns/AirPortBrcmNIC.kext/"
+echo "    Contents/MacOS/${FW_FILE}"
+echo ""
+echo "Step 2 — Plug the USB stick into this machine."
+echo ""
+
+# --- 3. Wait for user to mount USB, then find it ---
+read -rp "Press Enter once the USB stick is plugged in..."
+
+# Find mounted USB drives
+MOUNTED_USBS="$(lsblk -lnpo NAME,SIZE,MOUNTPOINT | awk '$3 != "" && $3 != "/" && $3 != "/boot" { print $1 }' || true)"
+
+if [[ -z "$MOUNTED_USBS" ]]; then
+    echo "No mounted USB drives found. Mount your USB stick first, then re-run."
+    echo "  Example: mount /dev/sdX1 /mnt/usb"
+    exit 1
+fi
+
+echo ""
+echo "Detected mounted drives:"
+for d in $MOUNTED_USBS; do
+    echo "  $d"
+done
+echo ""
+
+read -rp "Enter the mount point where the USB stick is mounted (e.g. /mnt/usb): " USB_MP
+
+if [[ ! -d "$USB_MP" ]]; then
+    echo "Not a directory: $USB_MP"
+    exit 1
+fi
+
+FW_SRC="$(find "$USB_MP" -name "$FW_FILE" -type f 2>/dev/null | head -1)"
+
+if [[ -z "$FW_SRC" ]]; then
+    echo "Could not find ${FW_FILE} on $USB_MP"
+    echo "Make sure you copied the correct file from macOS."
+    exit 1
+fi
+
+echo ""
+echo "[+] Found firmware at $FW_SRC"
+
+# --- 4. Copy to /lib/firmware/brcm ---
+mkdir -p "$FW_DIR"
+cp "$FW_SRC" "${FW_DIR}/${FW_FILE}"
+echo "[+] Copied ${FW_FILE} to ${FW_DIR}/"
+
+# --- 5. Load the driver ---
+if modprobe brcmfmac 2>/dev/null; then
+    echo "[+] brcmfmac module loaded."
+else
+    echo "[!] modprobe brcmfmac failed. Check dmesg for details."
+    exit 1
+fi
+
+sleep 2
+
+echo ""
+echo "=== Wi-Fi interfaces ==="
+ip link | grep -A2 wl || echo "(none yet — try rebooting)"
+
+echo ""
+echo "=== Next steps ==="
+echo "1. Connect to Wi-Fi:  nmcli device wifi connect <SSID> password <pass>"
+echo "2. Or use the menu:   samos-wifi"
+echo ""
+echo "The firmware is now saved on this machine and will persist across reboots."
