@@ -59,7 +59,7 @@ Server = https://mirrors.edge.kernel.org/archlinux/$repo/os/$arch
 SigLevel = Never
 Server = file:///var/tmp/samos-t2-repo
 EOF
-pacman -S --noconfirm --needed archiso git linux-t2 base-devel curl unzip libdrm pacman-contrib
+pacman -S --noconfirm --needed archiso git linux-t2 base-devel curl unzip libdrm pacman-contrib <<< $'1'
 # Build host kernel matches the ISO kernel so any host-side tooling is consistent.
 pacman -Syu --noconfirm linux-t2
 
@@ -109,27 +109,59 @@ if [[ -d "$PROFILE/efiboot" ]]; then
     fi
 fi
 # -----------------------------------------------------------------------------
+# Replace releng's bloated package list with SAMos's curated set.
+# releng's packages.x86_64 includes hundreds of packages (clonezilla,
+# testdisk, memtest86+, VM tools, etc.) that SAMos doesn't need.
+: > "$PROFILE/packages.x86_64"
 cat <<'PKGEOF' >> "$PROFILE/packages.x86_64"
+# Base system (required for bootable Arch ISO)
 linux-t2
+base
+base-devel
+pacman
 git
+mkinitcpio
+mkinitcpio-archiso
+arch-install-scripts
+
+# Bootloaders
+grub
+efibootmgr
+syslinux
+dosfstools
+gptfdisk
+
+# Filesystems & encryption
 btrfs-progs
 cryptsetup
+
+# Network
 networkmanager
 pipewire
 pipewire-pulse
 wireplumber
+iw
+wpa_supplicant
+dhcpcd
+openssh
+
+# Hardware & firmware
+linux-firmware
+apple-t2-audio-config
+apple-bcm-firmware-fetcher
+t2fanrd
+
+# Desktop & utilities (lean)
 sway
 swaybg
 swaylock
+swayidle
 waybar
 fuzzel
 kanshi
-libusb
 alacritty
 wl-clipboard
 cliphist
-jq
-wtype
 grim
 slurp
 mako
@@ -139,20 +171,39 @@ xdg-desktop-portal-wlr
 xorg-xwayland
 ttf-jetbrains-mono-nerd
 noto-fonts
-noto-fonts-emoji
-kate
+cava
+mpv
 btop
+ncdu
 fastfetch
 eza
 bat
 fzf
 ripgrep
-openssh
-# Apple T2 support: audio config, Broadcom Wi-Fi/Bluetooth firmware fetcher
-# and the T2 fan daemon so a T2 MacBook Air works out of the box.
-apple-t2-audio-config
-apple-bcm-firmware-fetcher
-t2fanrd
+fd
+jq
+tmux
+sudo
+which
+less
+man-db
+unzip
+7zip
+iproute2
+iputils
+net-tools
+lsof
+strace
+pciutils
+usbutils
+libusb
+thunar
+pavucontrol
+wtype
+exiftool
+feh
+ffmpegthumbnailer
+cronie
 PKGEOF
 
 # Apply the base profile's extra packages and /etc files to the live image.
