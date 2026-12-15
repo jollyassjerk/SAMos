@@ -247,6 +247,23 @@ ExecStart=
 ExecStart=-/sbin/agetty -o '-p -f -- \\u' --noclear --autologin live %I $TERM
 GETTYEOF
 
+# --- T2 Broadcom Wi-Fi firmware ---------------------------------------------
+# Apple's Broadcom firmware is proprietary and cannot be redistributed, but for
+# personal use you can copy it from a macOS machine into system/etc/firmware/
+# and it will be baked into the ISO. Files go into /lib/firmware/brcm/ on the
+# live system so brcmfmac loads at boot.
+if [[ -d "$REPO_DIR/system/etc/firmware" ]]; then
+    cp -r "$REPO_DIR/system/etc/firmware" "$PROFILE/airootfs/lib/firmware/"
+    echo "[+] T2 firmware baked into ISO from system/etc/firmware/"
+fi
+
+# Force-load brcmfmac at boot so T2 Wi-Fi comes up automatically.
+mkdir -p "$PROFILE/airootfs/etc/modules-load.d"
+cat > "$PROFILE/airootfs/etc/modules-load.d/t2-wifi.conf" <<'EOF'
+# T2 Mac Broadcom Wi-Fi
+brcmfmac
+EOF
+
 mkdir -p "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
 ln -sf /usr/lib/systemd/system/NetworkManager.service "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants/NetworkManager.service"
 ln -sf /etc/systemd/system/samos-displaylink-detect.service "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants/samos-displaylink-detect.service"
@@ -304,6 +321,21 @@ for f in "$PROFILE/syslinux/archiso_sys-linux.cfg" \
     fi
 done
 
+# --- T2 Auto Wi-Fi Firmware Injection (live ISO) ---------------------------
+# Install samos-t2-wifi-auto into the live ISO airoootfs and enable it as a
+# systemd service. On first boot it scans internal storage for the user's
+# personal Broadcom firmware blob (extracted from macOS), copies it into
+# /lib/firmware/brcm/ in RAM, and loads brcmfmac. No network required.
+mkdir -p "$PROFILE/airootfs/usr/local/bin" "$PROFILE/airootfs/etc/systemd/system" \
+         "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
+cp "$REPO_DIR/bin/samos-t2-wifi-auto" "$PROFILE/airootfs/usr/local/bin/samos-t2-wifi-auto"
+chmod 755 "$PROFILE/airootfs/usr/local/bin/samos-t2-wifi-auto"
+cp "$REPO_DIR/system/etc/systemd/system/samos-t2-wifi-auto.service" \
+   "$PROFILE/airootfs/etc/systemd/system/samos-t2-wifi-auto.service"
+chmod 644 "$PROFILE/airootfs/etc/systemd/system/samos-t2-wifi-auto.service"
+ln -sf "../samos-t2-wifi-auto.service" \
+   "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants/samos-t2-wifi-auto.service"
+
 cat <<'BASHEOF' > "$LIVE_HOME/.bashrc"
 export PATH="$HOME/.local/bin:$PATH"
 export XCURSOR_THEME=samos
@@ -313,7 +345,20 @@ if [[ $- == *i* ]]; then fastfetch; fi
 if [[ -z "$WAYLAND_DISPLAY" && "${XDG_VTNR:-0}" -eq 1 ]]; then exec sway; fi
 BASHEOF
 
-sed -i '/file_permissions=(/a \  ["/home/live"]="1000:1000:755"\n  ["/home/live/"]="1000:1000:755"\n  ["/usr/local/bin/install-samos"]="0:0:755"' "$PROFILE/profiledef.sh"
+# --- Personal T2 Broadcom Wi-Fi firmware ------------------------------------
+# Copy the user's own Broadcom firmware blob (extracted from their macOS)
+# into the ISO's airootfs so the live environment has it. Personal use only
+# — Apple does not allow redistribution, so this file must be placed by the
+# user at assets/firmware/ before building.
+FW_SRC="$REPO_DIR/assets/firmware/brcmfmac4377b3-pcie.apple,tahiti.bin"
+FW_DST="$PROFILE/airootfs/lib/firmware/brcm"
+if [[ -f "$FW_SRC" ]]; then
+    mkdir -p "$FW_DST"
+    cp "$FW_SRC" "$FW_DST/"
+    echo "[+] Baked personal Broadcom Wi-Fi firmware into ISO airootfs"
+else
+    echo "[i] No personal Wi-Fi firmware at $FW_SRC — skipping (offline T2 Wi-Fi will need manual setup)"
+fi
 
 mkarchiso -v -C /var/tmp/samos-mkarchiso-pacman.conf -w "$BUILD_DIR/work" -o "$OUT_DIR" "$PROFILE"
 

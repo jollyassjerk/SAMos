@@ -32,8 +32,13 @@ exec mako
 exec cliphist watch
 exec ~/.local/bin/samos-display-watch
 exec ~/.local/bin/samos-first-run
+exec ~/.local/bin/samos-first-boot
 exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 exec gnome-keyring-daemon --start --components=secrets
+
+# Startup sound — drop a file at ~/.local/share/SAMos/assets/startup.ogg
+# (techno / Blade Runner style, whatever you like)
+exec sh -c 'sleep 3; [[ -f ~/.local/share/SAMos/assets/startup.ogg ]] && mpv --no-video --really-quiet ~/.local/share/SAMos/assets/startup.ogg &'
 
 # Omarchy-style Core Shortcuts
 bindsym $mod+Return exec $term

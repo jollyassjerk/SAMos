@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# samos-t2-wifi-auto
+# Auto-detect Broadcom Wi-Fi firmware on the machine's internal storage
+# and inject it into the live environment's /lib/firmware/brcm/ (RAM).
+# Scans all block devices for brcmfmac4377b3-pcie.apple,tahiti.bin
+# including inside macOS's APFS volume (where Apple stores it inside a kext).
+# Personal use only — reads the user's own macOS disk, does not redistribute.
+set -euo pipefail
+
+FW_FILE="brcmfmac4377b3-pcie.apple,tahiti.bin"
+FW_DIR="/lib/firmware/brcm"
+KEXT_PATH="System/Library/Extensions/IO80211Family.kext/Contents/PlugIns/AirPortBrcmNIC.kext/Contents/MacOS/$FW_FILE"
+
+# Wait for block devices to settle after boot
+sleep 2
+
+found=0
+
+# --- Helper: try to mount a device read-only and search for firmware --------
+try_mount_and_search() {
+    local dev="$1" fstype="$2" mp="$3"
+    mkdir -p "$mp"
+    if mount -r -t "$fstype" "$dev" "$mp" 2>/dev/null; then
+        # First: exact kext path (macOS layout)
+        local fw=""
+        if [[ -f "$mp/$KEXT_PATH" ]]; then
+            fw="$mp/$KEXT_PATH"
+        else
+            # Fallback: broader search for any brcmfmac .bin on this volume
+            fw="$(find "$mp" -name 'brcmfmac*.bin' -o -name '*tahiti*.bin' 2>/dev/null | head -1 || true)"
+        fi
+        if [[ -n "$fw" ]]; then
+            mkdir -p "$FW_DIR"
+            cp "$fw" "$FW_DIR/$FW_FILE"
+            echo "[+] Found Wi-Fi firmware on $dev -> $FW_DIR/$FW_FILE"
+            umount "$mp" 2>/dev/null || true
+            rmdir "$mp" 2>/dev/null || true
+            return 0
+        fi
+        umount "$mp" 2>/dev/null || true
+    fi
+    rmdir "$mp" 2>/dev/null || true
+    return 1
+}
+
+# --- 1. Scan common filesystems (FAT, exFAT, ext4, etc.) -------------------
+for dev in /dev/nvme*n* /dev/mmcblk*p* /dev/sd* /dev/vd*; do
+    [[ -b "$dev" ]] || continue
+    for fstype in vfat fat exfat ntfs-3g ntfs ext4 hfsplus; do
+        if try_mount_and_search "$dev" "$fstype" "/tmp/samos-fw-scan-$$"; then
+            found=1
+            break 2
+        fi
+    done
+done
+
+# --- 2. Try APFS (macOS filesystem) ----------------------------------------
+if [[ $found -eq 0 ]]; then
+    # Check if we have any APFS mounting capability at all
+    apfs_available=0
+    if mount -t apfs -o ro /dev/nvme0n1 /tmp 2>/dev/null || mount -t apfs -o ro /dev/sda /tmp 2>/dev/null; then
+        apfs_available=1
+        umount /tmp 2>/dev/null || true
+    elif command -v apfs-fuse >/dev/null 2>&1; then
+        apfs_available=1
+    fi
+
+    if [[ $apfs_available -eq 1 ]]; then
+        for dev in /dev/nvme*n* /dev/mmcblk*p* /dev/sd* /dev/vd*; do
+            [[ -b "$dev" ]] || continue
+            if try_mount_and_search "$dev" apfs "/tmp/samos-fw-apfs-$$"; then
+                found=1
+                break
+            fi
+        done
+    fi
+fi
+
+# --- 3. Result --------------------------------------------------------------
+if [[ $found -eq 1 ]]; then
+    if modprobe brcmfmac 2>/dev/null; then
+        echo "[+] brcmfmac module loaded"
+    else
+        echo "[!] Firmware copied but modprobe brcmfmac failed"
+    fi
+else
+    echo "[i] No Broadcom Wi-Fi firmware found on internal storage"
+fi
+
+exit 0

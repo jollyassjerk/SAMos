@@ -1,6 +1,6 @@
 # SAMos 1.5.1 (Docking)
 
-A fast, minimal, retro 90s hacker-inspired Arch Linux desktop environment built on **Sway + Waybar + fuzzel + ly**, hardened with **Btrfs Snapper automatic rollbacks**, **UFW**, **DNS-over-TLS**, and **MAC address randomization**.
+A fast, minimal, retro 90s hacker-inspired SAMos desktop environment built on **Sway + Waybar + fuzzel + ly**, hardened with **Btrfs Snapper automatic rollbacks**, **UFW**, **DNS-over-TLS**, and **MAC address randomization**.
 
 ## Quick Install (From Any Live USB)
 ```bash
@@ -68,7 +68,7 @@ samos-profile features
 - `Super + Tab` / `Super + Shift + Tab` — Cycle to next/previous workspace
 - `Super + Shift + 1..9` — Move window to workspace
 
-## Get the ISO (Arch Linux)
+## Get the ISO (SAMos)
 
 Prebuilt bootable ISOs are attached to GitHub Releases.
 

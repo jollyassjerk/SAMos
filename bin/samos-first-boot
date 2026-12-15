@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# SAMos first-boot — guided network setup for the live ISO.
+# Runs once (guarded by a marker file) via `exec` from the sway config.
+# Prompts for tethering, Ethernet, or Wi-Fi setup so you can get online
+# and then run samos-optional-setup / samos-install-files.
+set -uo pipefail
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/samos"
+marker="$state_dir/first-boot.done"
+[[ -f "$marker" ]] && exit 0
+mkdir -p "$state_dir"
+touch "$marker"  # mark immediately so a crash can't re-spawn this
+
+BIN="$HOME/.local/bin"
+
+# Give sway/mako a moment to come up after login.
+sleep 4
+
+# --- 1. Check if we already have connectivity -------------------------------
+if ping -c1 -W2 1.1.1.1 >/dev/null 2>&1; then
+    notify-send -u normal -a samos-first-boot "󰖩  SAMos Online" "You already have internet access."
+    exit 0
+fi
+
+# --- 2. Interactive prompt --------------------------------------------------
+echo ""
+echo "========================================"
+echo "  SAMos First-Boot Setup"
+echo "========================================"
+echo ""
+echo "No internet connection detected."
+echo ""
+echo "Choose how to get online:"
+echo ""
+echo "  1) USB-C Ethernet adapter"
+echo "     Plug in Ethernet, then run:  dhcpcd enp1s0f1u1   (or check: ip link)"
+echo ""
+echo "  2) Android phone USB tethering"
+echo "     Enable USB tethering on your phone, connect via USB-C, then run:"
+echo "     ip link set usb0 up && dhcpcd usb0"
+echo ""
+echo "  3) Connect to Wi-Fi (T2 Mac, if Broadcom firmware is installed)"
+echo "     Run:  samos-wifi   or   nmcli device wifi connect <SSID>"
+echo ""
+echo "  4) Skip for now"
+echo ""
+
+read -rp "Choose 1-4: " choice
+
+case "$choice" in
+    1)
+        notify-send -u normal -a samos-first-boot "󰖧  Ethernet" \
+            "Plug in USB-C Ethernet, then run: dhcpcd enp1s0f1u1"
+        ;;
+    2)
+        notify-send -u normal -a samos-first-boot "󰓩  USB Tethering" \
+            "Enable USB tethering on your phone, then run: ip link set usb0 up && dhcpcd usb0"
+        ;;
+    3)
+        notify-send -u normal -a samos-first-boot "󰖩  Wi-Fi" \
+            "Run: samos-wifi  or  nmcli device wifi connect <SSID>"
+        echo ""
+        echo "If you're on a T2 Mac and Wi-Fi doesn't appear, you need the Broadcom firmware:"
+        echo "  sudo apple-bcm-firmware-fetcher   (needs internet first)"
+        echo "  sudo modprobe brcmfmac"
+        ;;
+    *)
+        echo "Skipped. You can run samos-wifi or samos-t2-wifi-setup anytime."
+        ;;
+esac
+
+echo ""
+echo "Once online, try:"
+echo "  samos-optional-setup   # install extra apps by category (media/dev/net/sync)"
+echo "  samos-install-files    # install SAMos to disk"
+echo ""
+echo "This message won't show again."

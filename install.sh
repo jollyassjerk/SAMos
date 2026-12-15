@@ -266,6 +266,16 @@ chmod 600 /mnt/root/install_vars.env
 chmod +x /mnt/root/SAMos/configure.sh
 arch-chroot /mnt /root/SAMos/configure.sh
 
+# --- Carry personal Broadcom Wi-Fi firmware into installed system -------------
+# If the live ISO baked the user's personal Broadcom firmware blob (from their
+# macOS) into /lib/firmware/brcm, copy it into the target so Wi-Fi works after
+# first boot into linux-t2. No-op if the file isn't present.
+if [[ -f /lib/firmware/brcm/brcmfmac4377b3-pcie.apple,tahiti.bin ]]; then
+    mkdir -p /mnt/lib/firmware/brcm
+    cp /lib/firmware/brcm/brcmfmac4377b3-pcie.apple,tahiti.bin /mnt/lib/firmware/brcm/
+    echo "[+] Copied personal Broadcom Wi-Fi firmware into installed system"
+fi
+
 rm -f /mnt/root/install_vars.env /tmp/samos-pacman.conf
 umount -R /mnt
 if [[ -n "${LUKS_NAME:-}" ]]; then

@@ -1,0 +1,14 @@
+[Unit]
+Description=SAMos T2 Auto Wi-Fi Firmware Injector
+Wants=systemd-udev-settle.service
+After=systemd-udev-settle.service
+Before=NetworkManager.service
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/samos-t2-wifi-auto
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
