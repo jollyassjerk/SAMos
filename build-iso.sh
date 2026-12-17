@@ -269,6 +269,7 @@ EOF
 mkdir -p "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
 ln -sf /usr/lib/systemd/system/NetworkManager.service "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants/NetworkManager.service"
 ln -sf /etc/systemd/system/samos-displaylink-detect.service "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants/samos-displaylink-detect.service"
+ln -sf /etc/systemd/system/samos-kbd-backlight.service "$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants/samos-kbd-backlight.service"
 
 echo "live:x:1000:1000:SAMos Live User:/home/live:/bin/bash" >> "$PROFILE/airootfs/etc/passwd"
 echo "live:x:1000:" >> "$PROFILE/airootfs/etc/group"

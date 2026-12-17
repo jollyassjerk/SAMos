@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# samos-kbd-backlight — set T2 keyboard backlight to max on boot
+# T2 MacBook Air exposes keyboard backlight at /sys/class/leds/:white:kbd_backlight
+set -euo pipefail
+
+BACKLIGHT_DIR="/sys/class/leds/:white:kbd_backlight"
+BRIGHTNESS_FILE="${BACKLIGHT_DIR}/brightness"
+MAX_FILE="${BACKLIGHT_DIR}/max_brightness"
+
+if [[ ! -d "${BACKLIGHT_DIR}" ]]; then
+    echo "No keyboard backlight LED found at ${BACKLIGHT_DIR}" >&2
+    exit 0
+fi
+
+MAX="$(cat "${MAX_FILE}" 2>/dev/null || echo 255)"
+echo "${MAX}" > "${BRIGHTNESS_FILE}" 2>/dev/null || true

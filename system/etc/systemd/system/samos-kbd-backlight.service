@@ -1,0 +1,12 @@
+[Unit]
+Description=Set T2 keyboard backlight to max at boot
+ConditionPathExists=/sys/class/leds/:white:kbd_backlight
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/samos-kbd-backlight
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
