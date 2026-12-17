@@ -3,8 +3,9 @@
 # Guide the user through installing Apple's Broadcom Wi-Fi firmware on T2 Macs.
 #
 # Apple does not allow redistribution of the Broadcom firmware blobs, so they
-# cannot be shipped in this ISO. They must be copied from a macOS installation
-# (or downloaded via the apple-bcm-firmware-fetcher if you have Ethernet).
+# cannot be shipped in this ISO. Two ways to get them:
+#   1) Download via apple-bcm-firmware-fetcher (needs network, e.g. USB tethering)
+#   2) Copy from a macOS installation to a USB stick
 #
 # Usage: samos-t2-wifi-setup
 set -euo pipefail
@@ -38,6 +39,50 @@ if [[ -f "${FW_DIR}/${FW_FILE}" ]]; then
     exit 0
 fi
 
+# --- 3. Check network connectivity ---
+echo ""
+if ping -c1 -W2 1.1.1.1 >/dev/null 2>&1; then
+    echo "[+] Network connection detected."
+    echo ""
+    echo "Option 1 — Download firmware from Apple (needs network):"
+    echo "    Run:  sudo apple-bcm-firmware-fetcher"
+    echo "    Then: sudo modprobe brcmfmac"
+    echo ""
+    read -rp "Download and install Wi-Fi firmware now? (y/n) " dl_choice
+    if [[ "$dl_choice" =~ ^[Yy]$ ]]; then
+        if ! command -v apple-bcm-firmware-fetcher >/dev/null 2>&1; then
+            echo "Installing apple-bcm-firmware-fetcher..."
+            sudo pacman -Sy --noconfirm apple-bcm-firmware-fetcher
+        fi
+        echo "Running apple-bcm-firmware-fetcher..."
+        sudo apple-bcm-firmware-fetcher
+        if [[ -f "${FW_DIR}/${FW_FILE}" ]]; then
+            echo "[+] Firmware downloaded successfully."
+            if sudo modprobe brcmfmac 2>/dev/null; then
+                echo "[+] brcmfmac module loaded."
+                sleep 2
+                echo "=== Wi-Fi interfaces ==="
+                ip link | grep -A2 wl || echo "(none yet — try rebooting)"
+            else
+                echo "[!] modprobe brcmfmac failed. Check dmesg for details."
+            fi
+        else
+            echo "[!] Firmware download did not place ${FW_FILE}. Check output above."
+        fi
+        exit 0
+    fi
+else
+    echo "[!] No network connection detected."
+    echo ""
+    echo "To get network, try:"
+    echo "  - USB-C Ethernet:   dhcpcd enp1s0f1u1"
+    echo "  - Android USB tether: ip link set usb0 up && dhcpcd usb0"
+    echo ""
+fi
+
+# --- 4. Fallback: copy from macOS via USB stick ---
+echo ""
+echo "Option 2 — Copy firmware from macOS:"
 echo ""
 echo "Apple's Broadcom Wi-Fi firmware cannot be shipped in this ISO (proprietary)."
 echo "You must copy it from a macOS installation."
@@ -50,7 +95,6 @@ echo ""
 echo "Step 2 — Plug the USB stick into this machine."
 echo ""
 
-# --- 3. Wait for user to mount USB, then find it ---
 read -rp "Press Enter once the USB stick is plugged in..."
 
 # Find mounted USB drives
@@ -87,12 +131,12 @@ fi
 echo ""
 echo "[+] Found firmware at $FW_SRC"
 
-# --- 4. Copy to /lib/firmware/brcm ---
+# --- 5. Copy to /lib/firmware/brcm ---
 mkdir -p "$FW_DIR"
 cp "$FW_SRC" "${FW_DIR}/${FW_FILE}"
 echo "[+] Copied ${FW_FILE} to ${FW_DIR}/"
 
-# --- 5. Load the driver ---
+# --- 6. Load the driver ---
 if modprobe brcmfmac 2>/dev/null; then
     echo "[+] brcmfmac module loaded."
 else
