@@ -9,5 +9,6 @@ bin/samos-optional-setup	/usr/local/bin/samos-optional-setup	755
 bin/samos-media-scan	/usr/local/bin/samos-media-scan	755
 bin/samos-t2-wifi-setup	/usr/local/bin/samos-t2-wifi-setup	755
 bin/samos-first-boot	/usr/local/bin/samos-first-boot	755
+bin/samos-menu	/usr/local/bin/samos-menu	755
 system/etc/systemd/system/samos-displaylink-detect.service	/etc/systemd/system/samos-displaylink-detect.service	644
 system/etc/systemd/system/samos-t2-wifi-auto.service	/etc/systemd/system/samos-t2-wifi-auto.service	644

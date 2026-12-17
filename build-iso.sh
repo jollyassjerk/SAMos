@@ -219,6 +219,8 @@ bash "$REPO_DIR/bin/samos-install-files" --repo "$REPO_DIR" --root "$PROFILE/air
 
 mkdir -p "$PROFILE/airootfs/opt"
 cp -r "$REPO_DIR" "$PROFILE/airootfs/opt/SAMos"
+# Ensure all bin scripts are executable (cp -r can strip +x in build containers)
+chmod +x "$PROFILE/airootfs/opt/SAMos/bin/"*
 
 # Polkit: let the live user manage NetworkManager without admin auth
 mkdir -p "$PROFILE/airootfs/etc/polkit-1/rules.d"
