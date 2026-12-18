@@ -363,6 +363,14 @@ else
     echo "[i] No personal Wi-Fi firmware at $FW_SRC — skipping (offline T2 Wi-Fi will need manual setup)"
 fi
 
+# --- Final chmod pass: ensure all scripts are executable --------------------
+# cp -r and repo archives can strip +x in build containers. Do this AFTER
+# all copies are complete, right before mkarchiso.
+chmod +x "$PROFILE/airootfs/opt/SAMos/bin/"*
+chmod +x "$PROFILE/airootfs/usr/local/bin/"*
+chmod +x "$LIVE_HOME/.local/bin/"*
+chmod +x "$PROFILE/airootfs/usr/local/bin/samos-kbd-backlight" 2>/dev/null || true
+
 mkarchiso -v -C /var/tmp/samos-mkarchiso-pacman.conf -w "$BUILD_DIR/work" -o "$OUT_DIR" "$PROFILE"
 
 rm -rf "$BUILD_DIR"
