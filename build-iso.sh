@@ -366,9 +366,9 @@ fi
 # --- Final chmod pass: ensure all scripts are executable --------------------
 # cp -r and repo archives can strip +x in build containers. Do this AFTER
 # all copies are complete, right before mkarchiso.
-chmod +x "$PROFILE/airootfs/opt/SAMos/bin/"*
-chmod +x "$PROFILE/airootfs/usr/local/bin/"*
-chmod +x "$LIVE_HOME/.local/bin/"*
+find "$PROFILE/airootfs/opt/SAMos/bin" -type f -exec chmod +x {} + 2>/dev/null || true
+find "$PROFILE/airootfs/usr/local/bin" -type f -exec chmod +x {} + 2>/dev/null || true
+find "$LIVE_HOME/.local/bin" -type f -exec chmod +x {} + 2>/dev/null || true
 chmod +x "$PROFILE/airootfs/usr/local/bin/samos-kbd-backlight" 2>/dev/null || true
 
 mkarchiso -v -C /var/tmp/samos-mkarchiso-pacman.conf -w "$BUILD_DIR/work" -o "$OUT_DIR" "$PROFILE"
