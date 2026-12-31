@@ -72,7 +72,7 @@ cp "$REPO_DIR/assets/boot-splash.png" "$PROFILE/airootfs/boot/boot-splash.png"
 cp "$REPO_DIR/assets/samos-logo.png" "$PROFILE/airootfs/boot/samos-logo.png"
 
 # Create systemd-boot loader.conf with SAMos branding and version
-ISO_VERSION="1.8.8"
+ISO_VERSION="1.8.9"
 mkdir -p "$PROFILE/efiboot/loader/entries"
 cat > "$PROFILE/efiboot/loader/loader.conf" <<LOADEROF
 default  samos-live.conf
@@ -95,10 +95,7 @@ initrd  /initramfs-linux-fallback.img
 options quiet loglevel=3 rd.systemd.show_status=auto rd.udev.log_level=3
 ENTRYOF
 
-# Create splash config for systemd-boot
-cat > "$PROFILE/efiboot/splash.png" <<'SPLASHEOF'
-# This will be replaced by the actual PNG
-SPLASHEOF
+# Copy splash to EFI partition for systemd-boot (looks for splash.png in same dir as loader.conf)
 cp "$REPO_DIR/assets/boot-splash.png" "$PROFILE/efiboot/splash.png"
 
 # Also update syslinux for BIOS boot
