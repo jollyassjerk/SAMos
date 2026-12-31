@@ -43,10 +43,25 @@ find "$PROFILE/efiboot" "$PROFILE/syslinux" -type f -exec sed -i 's|Arch Linux|S
 # --- SAMos branding: copy assets and configure limine bootloader --------------
 REPO_DIR="${GITHUB_WORKSPACE:-$(pwd)}"
 
-# Configure profiledef.sh to use limine for UEFI and syslinux for BIOS
-# Replace the entire bootmodes array (multi-line) with limine + syslinux
-sed -i "/^bootmodes=(/,/^)/c\\bootmodes=('bios.syslinux.mbr' 'bios.syslinux.eltorito' 'uefi-x64.limine.esp' 'uefi-x64.limine.eltorito')" "$PROFILE/profiledef.sh"
-sed -i 's/^uefi_bootloader=.*/uefi_bootloader="limine"/' "$PROFILE/profiledef.sh"
+# Write a clean profiledef.sh with limine bootloader
+cat > "$PROFILE/profiledef.sh" <<'PROFILEEOF'
+iso_name="SAMos"
+iso_label="SAMOS_LIVE"
+iso_publisher="SAMos <https://bigsexysean.online>"
+iso_application="SAMos Live Installer"
+iso_version="1.8.7"
+install_dir="arch"
+arch="x86_64"
+bootmodes=('bios.syslinux.mbr' 'bios.syslinux.eltorito' 'uefi-x64.limine.esp' 'uefi-x64.limine.eltorito')
+uefi_bootloader="limine"
+pacman_conf="pacman.conf"
+airootfs_image_type="squashfs"
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')
+file_permissions=(
+  ["/etc/shadow"]="0:0:400"
+  ["/etc/gshadow"]="0:0:400"
+)
+PROFILEEOF
 
 # Install limine bootloader
 sed -i '/^syslinux$/d' "$PROFILE/packages.x86_64"
@@ -59,7 +74,7 @@ cp "$REPO_DIR/assets/boot-splash.png" "$PROFILE/airootfs/boot/boot-splash.png"
 cp "$REPO_DIR/assets/samos-logo.png" "$PROFILE/airootfs/boot/samos-logo.png"
 
 # Create limine.conf with SAMos branding and version
-ISO_VERSION="1.8.4"
+ISO_VERSION="1.8.7"
 cat > "$PROFILE/airootfs/boot/limine.conf" <<LIMINEOF
 timeout: 5
 default_entry: SAMos Live
