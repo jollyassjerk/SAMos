@@ -13,7 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     container:
-      image: archlinux:base-latest
+      image: archlinux:base
       options: --privileged
 
     steps:
