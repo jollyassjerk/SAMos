@@ -33,12 +33,12 @@ mkdir -p "$BUILD_DIR/work" "$OUT_DIR"
 cp -r /usr/share/archiso/configs/releng "$BUILD_DIR/profile"
 PROFILE="$BUILD_DIR/profile"
 
-sed -i 's/^iso_name=.*/iso_name="SAMos"/' "$PROFILE/profiledef.sh"
-sed -i 's/^iso_label=.*/iso_label="SAMOS_LIVE"/' "$PROFILE/profiledef.sh"
-sed -i 's/^iso_publisher=.*/iso_publisher="SAMos <https://bigsexysean.online>"/' "$PROFILE/profiledef.sh"
-sed -i 's/^iso_application=.*/iso_application="SAMos Live Installer"/' "$PROFILE/profiledef.sh"
+sed -i 's|^iso_name=.*|iso_name="SAMos"|' "$PROFILE/profiledef.sh"
+sed -i 's|^iso_label=.*|iso_label="SAMOS_LIVE"|' "$PROFILE/profiledef.sh"
+sed -i 's|^iso_publisher=.*|iso_publisher="SAMos <https://bigsexysean.online>"|' "$PROFILE/profiledef.sh"
+sed -i 's|^iso_application=.*|iso_application="SAMos Live Installer"|' "$PROFILE/profiledef.sh"
 
-find "$PROFILE/efiboot" "$PROFILE/syslinux" -type f -exec sed -i 's/Arch Linux/SAMos/g' {} +
+find "$PROFILE/efiboot" "$PROFILE/syslinux" -type f -exec sed -i 's|Arch Linux|SAMos|g' {} +
 
 # --- Minimal package list: networking + installer tools only -----------------
 : > "$PROFILE/packages.x86_64"
