@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout SAMos
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install build dependencies
         run: |
@@ -33,7 +33,7 @@ jobs:
           sudo -E ./build-live.sh
 
       - name: Upload ISO as artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SAMos-live-iso
           path: out/SAMos-*.iso
