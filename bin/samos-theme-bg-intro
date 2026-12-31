@@ -1,0 +1,34 @@
+#!/bin/bash
+
+# samos:summary=Enable or disable background intros
+# samos:args=<enable|disable|toggle|status>
+# samos:examples=samos theme bg intro toggle | samos theme bg intro disable
+
+set -euo pipefail
+
+toggle="$HOME/.local/state/samos/toggles/background-intros-off"
+case ${1:-} in
+  enable)
+    rm -f "$toggle"
+    samos-notification-send -u low "$(samos-i18n theme.backgroundIntros)" "$(samos-i18n common.enabled)"
+    ;;
+  disable)
+    mkdir -p "$(dirname "$toggle")"
+    touch "$toggle"
+    samos-notification-send -u low "$(samos-i18n theme.backgroundIntros)" "$(samos-i18n common.disabled)"
+    ;;
+  toggle)
+    if [[ -f $toggle ]]; then
+      samos-theme-bg-intro enable
+    else
+      samos-theme-bg-intro disable
+    fi
+    ;;
+  status)
+    [[ ! -f $toggle ]]
+    ;;
+  *)
+    echo "Usage: samos-theme-bg-intro <enable|disable|toggle|status>" >&2
+    exit 1
+    ;;
+esac

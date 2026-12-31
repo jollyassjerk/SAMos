@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# samos:summary=Show a theme's picture on the unlock or shutdown screen
+# samos:args=<unlock|shutdown> [<image> <background>]
+# samos:hidden=true
+
+# As root, never take samos-theme-core from a dev link's checkout.
+if (( EUID == 0 )); then
+  export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
+fi
+
+exec samos-theme-core set-splash-picture "$@"

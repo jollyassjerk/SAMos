@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# samos:summary=Take a screenshot
+# samos:group=capture
+# samos:args=[smart|region|windows|fullscreen|scroll] [copy|save]
+# samos:examples=samos screenshot | samos capture screenshot region
+# samos:aliases=samos screenshot
+
+if [[ -n ${SAMOS_SCREENSHOT_DIR:-} && -z ${OMASNAP_SCREENSHOT_DIR:-} ]]; then
+  export OMASNAP_SCREENSHOT_DIR="$SAMOS_SCREENSHOT_DIR"
+fi
+
+# --notify announces saved shots with Open and Edit buttons instead of a
+# preview. Omasnap reads that toast's text from this catalog itself:
+#   samos-i18n capture.screenshotSaved, samos-i18n capture.screenshotSavedCopied,
+#   samos-i18n capture.screenshotOpen, samos-i18n capture.screenshotEdit
+omasnap_args=(--notify)
+for arg in "$@"; do
+  case "$arg" in
+    copy) omasnap_args+=(--copy) ;;
+    save) omasnap_args+=(--save) ;;
+    slurp) ;;
+    *) omasnap_args+=("$arg") ;;
+  esac
+done
+
+exec omasnap "${omasnap_args[@]}"

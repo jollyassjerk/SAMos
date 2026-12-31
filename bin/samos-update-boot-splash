@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# samos:summary=Rebuild the boot images with the boot splash's current files
+# samos:hidden=true
+# samos:requires-sudo=true
+
+# The boot splash copies programs and libraries from other packages into the
+# image (etc/initcpio/install/samos-splash), which no other rebuild watches.
+# Nothing to rebuild where the HOOKS baseline doesn't name samos-splash.
+
+set -euo pipefail
+
+hooks=$(bash -c 'source <(cat -- /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf 2>/dev/null) && echo " ${HOOKS[*]} "')
+[[ $hooks == *" samos-splash "* ]] || exit 0
+
+if [[ $(samos-boot-backend) == none ]]; then
+  mkinitcpio -P
+else
+  samos-boot-rebuild
+fi

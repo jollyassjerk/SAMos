@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Generate themed config files from Samos templates
+# samos:hidden=true
+
+exec samos-theme-core set-templates "$@"

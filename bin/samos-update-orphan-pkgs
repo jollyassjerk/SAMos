@@ -1,0 +1,39 @@
+#!/bin/bash
+
+# samos:summary=Review and optionally remove orphaned system packages after updates
+# samos:args=[-y]
+# samos:examples=samos update orphan-pkgs | samos update orphan-pkgs -y
+# samos:requires-sudo=true
+
+set -e
+
+for arg in "$@"; do
+  if [[ $arg == "--" ]]; then
+    break
+  elif [[ $arg == "-h" || $arg == "--help" ]]; then
+    exec samos update orphan pkgs --help
+  fi
+done
+
+mapfile -t orphans < <(pacman -Qtdq 2>/dev/null || true)
+(( ${#orphans[@]} )) || exit 0
+
+echo -e "\e[32m\n$(samos-i18n update.orphans)\e[0m"
+printf '  %s\n' "${orphans[@]}"
+echo
+
+if [[ ${1:-} != "-y" && ( ! -t 0 || ! -t 1 ) ]]; then
+  echo "$(samos-i18n --count "${#orphans[@]}" update.orphansFound "${#orphans[@]}" samos-update-orphan-pkgs)"
+  echo
+  exit 0
+fi
+
+if [[ ${1:-} != "-y" ]] && ! gum confirm --default=false --affirmative "$(samos-i18n common.yes)" --negative "$(samos-i18n common.no)" "$(samos-i18n --count "${#orphans[@]}" update.removeOrphans "${#orphans[@]}")"; then
+  echo "$(samos-i18n update.keepingOrphans)"
+  echo
+  exit 0
+fi
+
+echo -e "\e[32m\n$(samos-i18n update.removingOrphans)\e[0m"
+samos-pkg-drop "${orphans[@]}"
+echo

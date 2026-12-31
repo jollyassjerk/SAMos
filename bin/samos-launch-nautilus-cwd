@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Launch Files in the terminal's directory (the old name, kept for personal bindings)
+# samos:hidden=true
+
+exec samos-launch-files-cwd "$@"

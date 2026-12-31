@@ -1,0 +1,6 @@
+#!/bin/bash
+# samos:summary=Samos writer (renamed from omawrite)
+# samos:args=[file]
+# samos:examples=samowrite | samowrite note.txt
+
+exec plain "${@:--}"

@@ -1,0 +1,16 @@
+#!/bin/bash
+
+# samos:summary=Toggle notification do-not-disturb mode
+
+if (( $# == 1 )) && [[ $1 == "-h" || $1 == "--help" ]]; then
+  echo "Usage: samos-toggle-notification-silencing"
+  exit 0
+fi
+
+if (( $# > 0 )); then
+  echo "Usage: samos-toggle-notification-silencing" >&2
+  exit 1
+fi
+
+state=$(samos-shell notifications toggleDnd 2>/dev/null || echo "")
+samos-shell -q omarchy.indicators refresh

@@ -1,0 +1,17 @@
+#!/bin/bash
+
+# samos:summary=Send the low battery warning notification and run battery-low hooks.
+# samos:args=<percentage>
+# samos:hidden=true
+
+set -euo pipefail
+
+if (($# != 1)); then
+  echo "Usage: samos-battery-low <percentage>" >&2
+  exit 1
+fi
+
+level=$1
+
+samos-notification-send -g 󱐋 "$(samos-i18n battery.lowTitle)" "$(samos-i18n battery.lowBody "$level")" -i battery-caution
+samos-hook battery-low "$level"

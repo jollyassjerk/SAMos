@@ -1,0 +1,146 @@
+#!/bin/bash
+
+# samos:summary=Install a supported browser
+# samos:args=<chromium|chrome|brave|brave-origin|edge|firefox|zen|ladybird>
+# samos:examples=samos install browser chromium | samos install browser firefox
+
+set -e
+
+# Defaults and CLI calls also reach this installer; Edge's Linux build is x86-only.
+if [[ ${1:-} == "edge" ]] && ! samos-hw-x86; then
+  echo "Edge is only available on x86_64." >&2
+  exit 1
+fi
+
+# Samos's repository has these on x86. Where it lacks one, the AUR does.
+install_browser_package() {
+  if samos-pkg-present "$1" || pacman -Si "$1" &>/dev/null; then
+    samos-pkg-add-curated "$1"
+  else
+    samos-pkg-aur-add "$1"
+  fi
+}
+
+announce_browser_installed() {
+  echo ""
+  echo "$1 browser installed. Make it the default via Setup > Defaults > Browser."
+}
+
+copy_chromium_flags() {
+  mkdir -p ~/.config
+  cp -f "$SAMOS_PATH/config/chromium-flags.conf" "$1"
+  samos-tailscale-bridge browsers
+  samos-install-chromium-copy-url
+  samos-install-chromium-ytdlp
+  samos-install-video-decode
+  samos-install-camera
+}
+
+# A Chromium browser starts on the system title bar, which gives it Samos's
+# titlebar when it floats, in place of a frame of its own with only the empty
+# end of the tab strip to drag it by. Only a profile that does not exist yet is
+# seeded: the browser owns its Preferences once it has run.
+seed_system_title_bar() {
+  local preferences="${XDG_CONFIG_HOME:-$HOME/.config}/$1/Default/Preferences"
+
+  if [[ ! -e $preferences ]]; then
+    mkdir -p "$(dirname "$preferences")"
+    printf '{"browser":{"custom_chrome_frame":false}}\n' >"$preferences"
+  fi
+}
+
+setup_firefox_wayland() {
+  mkdir -p ~/.config/environment.d
+  echo "MOZ_ENABLE_WAYLAND=1" > ~/.config/environment.d/samos-firefox-wayland.conf
+}
+
+# Once the package is installed the menu no longer offers to set it up.
+case $1 in
+chromium | chrome | edge | brave | brave-origin | firefox | zen) samos-apply-app-setup --check ;;
+esac
+
+case $1 in
+chromium)
+  echo "Installing Chromium..."
+  samos-pkg-add-curated chromium
+
+  samos-apply-app-setup chromium
+  copy_chromium_flags ~/.config/chromium-flags.conf
+  samos-theme-set-browser
+  samos-lifecycle-dispatch post-install chromium
+  announce_browser_installed "Chromium"
+  ;;
+chrome)
+  echo "Installing Chrome..."
+  samos-pkg-add-curated google-chrome
+
+  samos-apply-app-setup chrome
+  copy_chromium_flags ~/.config/chrome-flags.conf
+  seed_system_title_bar google-chrome
+  samos-theme-set-browser
+  samos-lifecycle-dispatch post-install chrome
+  announce_browser_installed "Chrome"
+  ;;
+edge)
+  echo "Installing Edge..."
+  install_browser_package microsoft-edge-stable-bin
+
+  samos-apply-app-setup edge
+  copy_chromium_flags ~/.config/microsoft-edge-stable-flags.conf
+  seed_system_title_bar microsoft-edge
+  samos-theme-set-browser
+  samos-lifecycle-dispatch post-install edge
+  announce_browser_installed "Edge"
+  ;;
+brave)
+  echo "Installing Brave..."
+  install_browser_package brave-bin
+
+  samos-apply-app-setup brave
+  copy_chromium_flags ~/.config/brave-flags.conf
+  seed_system_title_bar BraveSoftware/Brave-Browser
+  samos-theme-set-browser
+  samos-lifecycle-dispatch post-install brave
+  announce_browser_installed "Brave"
+  ;;
+brave-origin)
+  echo "Installing Brave Origin..."
+  install_browser_package brave-origin-bin
+
+  samos-apply-app-setup brave-origin
+  copy_chromium_flags ~/.config/brave-origin-flags.conf
+  seed_system_title_bar BraveSoftware/Brave-Origin
+  samos-theme-set-browser
+  samos-lifecycle-dispatch post-install brave-origin
+  announce_browser_installed "Brave Origin"
+  ;;
+firefox)
+  echo "Installing Firefox..."
+  samos-pkg-add-curated firefox
+
+  samos-apply-app-setup firefox
+  setup_firefox_wayland
+  samos-lifecycle-dispatch post-install firefox
+  announce_browser_installed "Firefox"
+  ;;
+zen)
+  echo "Installing Zen..."
+  install_browser_package zen-browser-bin
+
+  samos-apply-app-setup zen
+  setup_firefox_wayland
+  samos-lifecycle-dispatch post-install zen
+  announce_browser_installed "Zen"
+  ;;
+ladybird)
+  echo "Installing Ladybird..."
+  samos-pkg-add-curated ladybird-bin || exit 1
+
+  samos-lifecycle-dispatch post-install ladybird
+  announce_browser_installed "Ladybird"
+  ;;
+*)
+  echo "Usage: samos-install-browser <chromium|chrome|brave|brave-origin|edge|firefox|zen|ladybird>"
+  exit 1
+  ;;
+esac

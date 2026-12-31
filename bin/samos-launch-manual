@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Open the Samos manual in the current language
+
+# Each language's manual lives on that language's own site (locales.json).
+site=$(jq -r --arg code "$(samos-language)" '.[$code].site // empty' "$SAMOS_PATH/default/i18n/locales.json")
+exec samos-launch-webapp "${site:-https://omarchy.org/}manual/"

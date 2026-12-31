@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Render the themed Samos shutdown icon PNG
+# samos:args=<accent> <output>
+# samos:hidden=true
+
+exec samos-theme-core set-splash-icon "$@"

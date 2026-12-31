@@ -1,0 +1,6 @@
+#!/bin/bash
+# samos:summary=Launch the clipboard manager
+# samos:group=menu
+# samos:examples=samos menu clipboard
+
+samos-shell shell toggle omarchy.clipboard

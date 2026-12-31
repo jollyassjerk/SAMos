@@ -1,0 +1,11 @@
+#!/bin/bash
+
+# samos:summary=Open the Samos Discord community in the Discord app or a browser.
+
+invite="https://discord.gg/tXFUdasqhY"
+
+if samos-cmd-present discord; then
+  exec setsid samos-launch-app -- discord --url -- "discord://-/invite/${invite##*/}"
+else
+  exec samos-launch-webapp "$invite"
+fi

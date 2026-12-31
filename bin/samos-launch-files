@@ -1,0 +1,5 @@
+#!/bin/bash
+
+# samos:summary=Launch Files
+
+exec setsid samos-launch-app -- folio

@@ -1,0 +1,21 @@
+#!/bin/bash
+
+# samos:summary=Install support for using Xbox controllers with Steam/RetroArch/etc.
+# samos:group=install
+# samos:name=gaming xbox-controllers
+
+set -e
+
+echo "Installing Xbox controller Bluetooth support..."
+samos-apply-app-setup xbox-controllers
+
+# Controllers need no input group: uaccess gives the active seat's user the joystick
+# nodes, while input would let any process they run read and inject keystrokes.
+
+if [[ -d /sys/module/hid_xpadneo ]]; then
+  samos-install-note "Now you can pair your Xbox controller with Bluetooth using Super + Ctrl + B."
+elif samos-pkg-present xpadneo-dkms && grep -qs -e '\[integrity\]' -e '\[confidentiality\]' /sys/kernel/security/lockdown; then
+  samos-install-note "Secure Boot refuses the driver DKMS built. Xbox controllers load under Secure Boot when linux-samos is the only kernel."
+else
+  samos-install-note "Reboot to load the Xbox controller driver."
+fi

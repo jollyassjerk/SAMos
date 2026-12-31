@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# samos:summary=Launch or focus on a given web app identified by the window-pattern.
+# samos:args=<window-pattern> <url-and-flags...>
+
+if (($# == 0)); then
+  echo "Usage: samos-launch-or-focus-webapp [window-pattern] [url-and-flags...]"
+  exit 1
+fi
+
+WINDOW_PATTERN="$1"
+shift
+
+exec samos-launch-or-focus "$WINDOW_PATTERN" -- samos-launch-webapp "$@"

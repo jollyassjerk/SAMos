@@ -1,0 +1,24 @@
+#!/bin/bash
+
+# samos:summary=Print what Tab offers after the words of an samos command line
+# samos:args=[word...]
+# samos:hidden=true
+
+# Takes the words typed after `omarchy`, the last one the word being completed
+# (empty for the next word), and prints the candidates Tab offers for it in the
+# terminal, one per line, from the same completion function. Tiny's launcher
+# (samos-tiny-launcher) completes commands with it.
+
+source "$SAMOS_PATH/default/bash/completions"
+
+if (( $# == 0 )); then
+  COMP_WORDS=(samos "")
+else
+  COMP_WORDS=(samos "$@")
+fi
+COMP_CWORD=$((${#COMP_WORDS[@]} - 1))
+
+_omarchy_complete
+if (( ${#COMPREPLY[@]} > 0 )); then
+  printf '%s\n' "${COMPREPLY[@]}"
+fi

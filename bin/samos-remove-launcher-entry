@@ -1,0 +1,117 @@
+#!/bin/bash
+
+# samos:summary=Remove or uninstall the selected launcher entry
+# samos:args=<desktop-id> <name>
+# samos:hidden=true
+# samos:requires-sudo=true
+
+set -e
+
+desktop_id="${1-}"
+entry_name="${2-}"
+
+if [[ -z $desktop_id ]]; then
+  echo "Usage: samos-remove-launcher-entry <desktop-id> <name>" >&2
+  exit 1
+fi
+
+if [[ $desktop_id == */* || $desktop_id == *$'\n'* || $desktop_id == -* || $desktop_id == "." || $desktop_id == ".." || $desktop_id == ".desktop" ]]; then
+  echo "Invalid launcher entry: $desktop_id" >&2
+  exit 1
+fi
+
+desktop_file_name="$desktop_id"
+if [[ $desktop_file_name != *.desktop ]]; then
+  desktop_file_name="$desktop_file_name.desktop"
+fi
+
+user_desktop_dirs=()
+desktop_dirs=()
+if [[ -n ${XDG_DATA_HOME-} ]]; then
+  user_desktop_dirs+=("$XDG_DATA_HOME/applications")
+else
+  user_desktop_dirs+=("$HOME/.local/share/applications")
+fi
+desktop_dirs+=("${user_desktop_dirs[@]}")
+
+if [[ -n ${XDG_DATA_DIRS-} ]]; then
+  IFS=: read -ra data_dirs <<<"$XDG_DATA_DIRS"
+  for data_dir in "${data_dirs[@]}"; do
+    desktop_dirs+=("$data_dir/applications")
+  done
+else
+  desktop_dirs+=("/usr/local/share/applications" "/usr/share/applications")
+fi
+
+# Uninstalling a package asks for a password in a dialog. Say so on stdout
+# first, so the launcher knows to get out of the way, and leave it running on
+# its own rather than as a child the shell would take down with it.
+uninstall() {
+  echo "terminal"
+  setsid samos-remove-app "${entry_name:-$desktop_name}" "$@" &>/dev/null &
+}
+
+desktop_file=""
+for dir in "${desktop_dirs[@]}"; do
+  candidate="$dir/$desktop_file_name"
+  if [[ -f $candidate ]]; then
+    desktop_file="$candidate"
+    break
+  fi
+done
+
+if [[ -z $desktop_file ]]; then
+  echo "Could not find launcher entry: $desktop_file_name" >&2
+  exit 1
+fi
+
+is_user_desktop_file() {
+  local dir desktop_dir
+
+  desktop_dir="${desktop_file%/*}"
+  for dir in "${user_desktop_dirs[@]}"; do
+    [[ $desktop_dir == $dir ]] && return 0
+  done
+
+  return 1
+}
+
+desktop_name="${desktop_file##*/}"
+desktop_name="${desktop_name%.desktop}"
+exec_line="$(sed -n 's/^Exec=//p' -- "$desktop_file" | head -1)"
+
+if [[ $exec_line =~ samos-launch-webapp|samos-webapp-handler ]]; then
+  SAMOS_REMOVE_NOTIFY=false samos-webapp-remove "$desktop_name"
+  exit 0
+fi
+
+if [[ $exec_line =~ (^|[[:space:]])(\$TERMINAL|xdg-terminal-exec)[[:space:]].*-e([[:space:]]|$) ]]; then
+  SAMOS_REMOVE_NOTIFY=false samos-tui-remove "$desktop_name"
+  exit 0
+fi
+
+if is_user_desktop_file; then
+  display_name="${entry_name:-$desktop_name}"
+  rm -f -- "$desktop_file"
+  update-desktop-database -- "${desktop_file%/*}" &>/dev/null || true
+  exit 0
+fi
+
+if package_name="$(pacman -Qqo -- "$desktop_file" 2>/dev/null | head -1)" && [[ -n $package_name ]]; then
+  uninstall samos-pkg-drop "$package_name"
+  exit 0
+fi
+
+if samos-cmd-present flatpak && flatpak info -- "${desktop_file_name%.desktop}" >/dev/null 2>&1; then
+  # The copy this entry belongs to, as there can be one for you and one for
+  # everybody. The latter asks for the password like a package does.
+  if [[ $desktop_file != /var/lib/flatpak/* ]] && flatpak info --user "${desktop_file_name%.desktop}" >/dev/null 2>&1; then
+    uninstall flatpak uninstall --user -y "${desktop_file_name%.desktop}"
+  else
+    uninstall samos-sudo-prompt flatpak uninstall --system -y "${desktop_file_name%.desktop}"
+  fi
+  exit 0
+fi
+
+echo "Don't know how to uninstall $desktop_file_name" >&2
+exit 1

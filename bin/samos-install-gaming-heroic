@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# samos:summary=Install Heroic Games Launcher (Epic, GOG, Amazon Prime Gaming) with graphics drivers.
+
+set -e
+
+echo "Installing Heroic Games Launcher..."
+samos-install-gaming-gpu-lib32 heroic-games-launcher-bin steam-devices
+
+setsid samos-launch-app -- gtk-launch heroic >/dev/null 2>&1 &

@@ -1,0 +1,15 @@
+#!/bin/bash
+
+# samos:summary=Install the NordVPN service with optional GUI.
+
+set -e
+
+echo "Installing NordVPN..."
+samos-pkg-add-curated nordvpn-bin
+
+echo "Enabling the NordVPN daemon and adding you to its group..."
+samos-apply-app-setup nordvpn
+
+# A new group membership is only picked up after a reboot.
+samos-state set reboot-required
+samos-install-note "Reboot, then run 'nordvpn login' to sign in"

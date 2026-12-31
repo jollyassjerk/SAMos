@@ -1,0 +1,31 @@
+#!/bin/bash
+
+# samos:summary=Pick the screensaver and show it
+# samos:args=<screensaver>
+# samos:examples=samos screensaver list | samos screensaver set medusa | samos screensaver set terminal-effects
+
+if [[ -z $1 ]]; then
+  echo "Usage: samos-screensaver-set <screensaver>"
+  exit 1
+fi
+
+# A screensaver is named as its folder is, or as the menu shows it.
+name=$(tr '[:upper:] ' '[:lower:]-' <<<"$1")
+
+if ! samos-screensaver-list | grep -qxF -- "$name"; then
+  echo "Screensaver '$1' does not exist"
+  exit 1
+fi
+
+# Through a file of this run's own, so the name is never read half written.
+mkdir -p ~/.local/state/samos/current
+next=$(mktemp ~/.local/state/samos/current/.screensaver.name.XXXXXX)
+echo "$name" >"$next"
+mv -f "$next" ~/.local/state/samos/current/screensaver.name
+
+if [[ -d ~/.local/state/samos/current/theme/screensaver ]]; then
+  samos-notification-send -u low -g 󱄄 "$(samos-i18n screensaver.themed)" "$(samos-i18n screensaver.themedBody)"
+else
+  # Shown at once, and left running: it stays up until it is dismissed.
+  setsid samos-launch-screensaver force >/dev/null 2>&1 &
+fi

@@ -1,0 +1,24 @@
+#!/bin/bash
+
+# samos:summary=Print the active Samos dev-link git branch
+# samos:hidden=true
+
+case "$#:${1:-}" in
+  0:) ;;
+  1:-h | 1:--help) echo "Usage: samos-version-branch"; exit 0 ;;
+  *) echo "Usage: samos-version-branch" >&2; exit 2 ;;
+esac
+
+omarchy_path=${SAMOS_PATH:-/usr/share/samos}
+omarchy_path=${omarchy_path%/}
+
+[[ $omarchy_path != "/usr/share/samos" ]] || exit 1
+
+branch=$(git -C "$omarchy_path" branch --show-current 2>/dev/null || true)
+if [[ -z $branch ]]; then
+  hash=$(git -C "$omarchy_path" rev-parse --short HEAD 2>/dev/null || true)
+  [[ -n $hash ]] || exit 1
+  branch="detached@$hash"
+fi
+
+echo "$branch"

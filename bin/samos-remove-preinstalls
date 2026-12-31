@@ -1,0 +1,29 @@
+#!/bin/bash
+
+# samos:summary=Remove preinstalled Samos applications (web apps, TUIs, and selected packages).
+
+if gum confirm --affirmative "$(samos-i18n common.yes)" --negative "$(samos-i18n common.no)" "$(samos-i18n preinstalls.confirmRemove)"; then
+  echo -e "Removing preinstalled Samos applications...\n"
+
+  samos-webapp-remove-all --keep-listed ~/.local/state/samos/google-service-apps
+  samos-tui-remove-all
+  rm -f ~/.local/share/applications/"Google Services.desktop"
+
+  mkdir -p ~/.local/state/samos
+  touch ~/.local/state/samos/preinstalls-removed
+  samos-restart-hyprctl
+
+  samos-pkg-drop \
+    aether \
+    cliamp \
+    libreoffice-fresh \
+    obsidian \
+    omacut \
+    monologue \
+    omacalc \
+    omawrite \
+    hype \
+    signed \
+    fantasi \
+    flowtunes
+fi

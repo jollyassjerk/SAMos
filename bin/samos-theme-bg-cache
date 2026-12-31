@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# samos:summary=Cache background switcher thumbnails for the current theme
+
+theme_name=$(cat "$HOME/.local/state/samos/current/theme.name" 2>/dev/null)
+
+samos-menu-images \
+  --cache-only \
+  "$HOME/.local/state/samos/current/theme/backgrounds" \
+  "$HOME/.config/samos/backgrounds/$theme_name"

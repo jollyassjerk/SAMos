@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Remove the Muse web app
+
+set -e
+
+samos-webapp-remove "Muse"

@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# samos:summary=Show the current battery status notification
+
+if (( $# == 1 )) && [[ $1 == "-h" || $1 == "--help" ]]; then
+  echo "Usage: samos-notification-battery"
+  exit 0
+elif (( $# > 0 )); then
+  echo "Usage: samos-notification-battery" >&2
+  exit 1
+fi
+
+samos-notification-send -g 󰁹 -u low "$(samos-battery-status)"

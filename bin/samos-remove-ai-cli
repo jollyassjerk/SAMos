@@ -1,0 +1,35 @@
+#!/bin/bash
+
+# samos:summary=Remove a coding agent's CLI
+# samos:args=<agent>
+# samos:examples=samos remove ai cli codex
+# samos:requires-sudo=true
+
+# Sign-ins, history and settings in the agent's own folders (~/.claude,
+# ~/.codex, ...) stay, so installing it again picks up where it left off.
+
+set -euo pipefail
+
+agent=${1:-}
+package=$(samos-install-ai-cli --package "$agent") || exit 1
+
+case "$agent" in
+claude | codex | agy)
+  if samos-install-ai-service --check "$agent"; then
+    echo "Remove the $agent service first: samos remove ai service $agent" >&2
+    exit 1
+  fi
+  ;;
+esac
+
+echo "Removing $package..."
+samos-pkg-drop "$package"
+rm -f "$HOME/.local/share/applications/samos-agent-$agent.desktop"
+samos-agent-account-dispatch "$agent"
+
+# A default agent that's gone would leave the AI hotkey with nothing to open,
+# so it asks for a new one instead.
+agent_file="$HOME/.config/samos/defaults/agent"
+if [[ -f $agent_file ]] && grep -qx "$agent" "$agent_file"; then
+  rm -f "$agent_file"
+fi

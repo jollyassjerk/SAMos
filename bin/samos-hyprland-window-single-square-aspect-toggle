@@ -1,0 +1,8 @@
+#!/bin/bash
+
+# samos:summary=Toggle single-window square aspect ratio.
+
+case $(samos-hyprland-toggle single-window-aspect-ratio) in
+  on) samos-notification-send -u low -g  "$(samos-i18n window.squareOn)" ;;
+  off) samos-notification-send -u low -g  "$(samos-i18n window.squareOff)" ;;
+esac

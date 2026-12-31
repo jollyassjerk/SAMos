@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Enable, disable, or toggle the touchpad (the old name of samos-device-touchpad).
+# samos:hidden=true
+
+# Kept for bindings, menus and scripts that still call it by this name.
+exec samos-device-touchpad "$@"

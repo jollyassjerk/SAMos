@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# samos:summary=Record dictation using Samos Dictation
+# samos:args=<start|stop|toggle>
+
+# Type at every pause. Only the last piece ends with punctuation, so give that one a
+# space, which keeps the next dictation from running into it.
+case "${1:-}" in
+  start | toggle) DICTATE_LIVE=1 dictate "$1" bash -c '[[ $1 != *[.,:\;?!。，、？！؟،] ]] || set -- "$1 "; samos-clipboard-paste-text --universal "$1"' paste ;;
+  stop) samos-cmd-missing dictate || dictate stop ;;
+  *) echo "Usage: samos dictation dictate <start|stop|toggle>" >&2; exit 1 ;;
+esac

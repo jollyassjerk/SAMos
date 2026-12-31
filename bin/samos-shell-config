@@ -1,0 +1,107 @@
+#!/bin/bash
+
+# samos:summary=Shared helpers for editing ~/.config/samos/shell.json (source this, don't run it).
+# samos:hidden=true
+
+CONFIG_FILE="$HOME/.config/samos/shell.json"
+DEFAULTS_FILE="$SAMOS_PATH/config/samos/shell.json"
+THEME_LAYOUT="$HOME/.local/state/samos/current/theme/unpacked/shell.json"
+
+fail() {
+  echo "${0##*/}: $*" >&2
+  exit 1
+}
+
+refresh_shell_config() {
+  if ! samos-shell shell reloadConfig >/dev/null 2>&1; then
+    samos-shell -q shell rescanPlugins >/dev/null 2>&1 || true
+  fi
+}
+
+source_file() {
+  if [[ -s $CONFIG_FILE ]]; then
+    printf '%s\n' "$CONFIG_FILE"
+  else
+    printf '%s\n' "$DEFAULTS_FILE"
+  fi
+}
+
+# What the shell shows when the theme in use sets some of it.
+themed_config() {
+  [[ -f $THEME_LAYOUT ]] && samos-shell shell listShellConfig 2>/dev/null
+}
+
+# With no shell running it is the file alone, for reading and for changing.
+shown_config() {
+  themed_config || cat "$(source_file)"
+}
+
+# jq pipeline that normalizes shell.json into a well-shaped object with
+# version=1, a plugins array, and, when it has a bar,
+# bar.layout.{left,centerBegin,center,centerEnd,right} arrays. Every mutation
+# pipes through this. A file without a bar keeps none, so the shell's fallback
+# bar stays.
+NORMALIZE='
+  def object_or_empty: if type == "object" then . else {} end;
+  def array_or_empty: if type == "array" then . else [] end;
+  object_or_empty
+  | .version = 1
+  | if (.bar | type) == "object" then
+      .bar.layout = (.bar.layout | object_or_empty)
+      | .bar.layout.left = (.bar.layout.left | array_or_empty)
+      | .bar.layout.centerBegin = (.bar.layout.centerBegin | array_or_empty)
+      | .bar.layout.center = (.bar.layout.center | array_or_empty)
+      | .bar.layout.centerEnd = (.bar.layout.centerEnd | array_or_empty)
+      | .bar.layout.right = (.bar.layout.right | array_or_empty)
+    else
+      del(.bar)
+    end
+  | .plugins = (.plugins | array_or_empty)
+'
+
+# Apply a jq program to the source file and atomically write the result to the
+# user config, then refresh the running shell. Extra args after the program are
+# forwarded to jq (e.g. --arg/--argjson).
+_SHELL_CONFIG_TMP=""
+cleanup_shell_config_tmp() {
+  if [[ -n $_SHELL_CONFIG_TMP ]]; then rm -f "$_SHELL_CONFIG_TMP"; fi
+}
+trap cleanup_shell_config_tmp EXIT
+
+commit() {
+  local program="$1" target
+  shift
+  local shown config result="changed"
+  while [[ $result == "changed" ]] && shown=$(themed_config); do
+    config=$(jq -c -e "$@" "$program" <<<"$shown") || fail "could not update shell config"
+    result=$(samos-shell shell setShellConfig "$shown" "$config") || fail "could not update shell config"
+  done
+  [[ $result != "ok" ]] || return 0
+  [[ $result == "changed" ]] || fail "$result"
+  mkdir -p "$(dirname "$CONFIG_FILE")"
+  # A shell.json linked from dotfiles is written where it points, so it stays a link,
+  # unless the link is dangling or read-only, when it is replaced as before.
+  target=$(readlink -f "$CONFIG_FILE" 2>/dev/null) || target=""
+  [[ -n $target && -w $(dirname "$target") ]] || target="$CONFIG_FILE"
+  _SHELL_CONFIG_TMP=$(mktemp "$target.XXXXXX")
+  jq -S -e "$@" "$program" "$(source_file)" >"$_SHELL_CONFIG_TMP" || fail "could not update shell config"
+  mv "$_SHELL_CONFIG_TMP" "$target"
+  _SHELL_CONFIG_TMP=""
+  refresh_shell_config
+}
+
+# Drops the changes made over the theme's: a whole section, or one key of it.
+drop_theme_edits() {
+  local state="$HOME/.local/state/samos" edits
+  if edits=$(jq -c --rawfile theme "$state/current/theme.name" \
+    'delpaths([[$theme | rtrimstr("\n")] + $ARGS.positional])' "$state/theme-layout-edits.json" --args "$@" 2>/dev/null); then
+    printf '%s\n' "$edits" >"$state/theme-layout-edits.json"
+  fi
+}
+
+# Resets the bar or dock: the user's own, and the changes they made to the theme's.
+commit_defaults() {
+  drop_theme_edits "$1"
+  shift
+  THEME_LAYOUT="" commit "$@"
+}

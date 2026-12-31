@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Print the themed Samos logo's color for each of its 15 rows
+# samos:args=<accent>
+# samos:hidden=true
+
+exec samos-theme-core logo-colors "$@"

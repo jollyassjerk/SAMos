@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# samos:summary=Refresh the current theme from its templates.
+
+THEME_NAME_PATH="$HOME/.local/state/samos/current/theme.name"
+
+# Installers and migrations refresh the theme and then read the app configs it
+# writes, so this waits for every retint rather than leaving some running.
+# Skip Hyprland reloads while the compositor binary was replaced by an update,
+# so this refresh does not bypass samos-hyprland-reload-guard.
+if [[ -f $THEME_NAME_PATH ]]; then
+  SAMOS_THEME_WAIT=1 SAMOS_THEME_SKIP_BACKGROUND=1 SAMOS_RELOAD_SKIP_REPLACED=1 samos-theme-set "$(cat "$THEME_NAME_PATH")"
+fi

@@ -1,0 +1,8 @@
+#!/bin/bash
+
+# samos:summary=Transcode pictures and videos (compatibility wrapper for samos-media-transcode)
+# samos:args=[--path path] [input] [format] [resolution]
+# samos:examples=samos media transcode | samos media transcode --path ~/Downloads | samos media transcode ~/Videos/demo.mov mp4 1080p | samos media transcode ~/Pictures/background.heic jpg medium
+# samos:hidden=true
+
+exec "$(dirname -- "${BASH_SOURCE[0]}")/samos-media-transcode" "$@"

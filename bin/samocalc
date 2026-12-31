@@ -1,0 +1,12 @@
+#!/bin/bash
+# samos:summary=Samos calculator (renamed from omacalc)
+# samos:args=<expression>
+# samos:examples=samocalc "2 + 2" | samocalc "sqrt(16)"
+
+if [[ $# -eq 0 ]]; then
+    echo "Usage: samocalc <expression>"
+    echo "Example: samocalc '2 + 2'"
+    exit 1
+fi
+
+echo "$*" | bc -l 2>/dev/null || echo "Error: invalid expression" >&2

@@ -1,0 +1,61 @@
+#!/bin/bash
+
+# samos:summary=Remove a user-installed theme
+# samos:args=[theme-name]
+# samos:examples=samos theme remove "My Theme"
+
+if [[ -z $1 ]]; then
+  mapfile -t extra_themes < <(find ~/.config/samos/themes -mindepth 1 -maxdepth 1 -type d ! -xtype l -printf '%f\n')
+
+  if (( ${#extra_themes[@]} > 0 )); then
+    mapfile -t extra_themes < <(printf '%s\n' "${extra_themes[@]}" | sort)
+    THEME_NAME=$(samos-menu-select "$(samos-i18n theme.removeExtraTitle)" "${extra_themes[@]}" -- --width 520 --maxheight 520)
+  else
+    echo "No extra themes installed."
+    exit 1
+  fi
+else
+  THEME_NAME="$1"
+fi
+
+THEMES_DIR="$HOME/.config/samos/themes"
+
+# The name samos-theme-list shows (My Theme) finds its folder (my-theme) when no folder has that exact name.
+if [[ ! -d $THEMES_DIR/$THEME_NAME && ! -d $SAMOS_PATH/themes/$THEME_NAME ]]; then
+  THEME_NAME=$(echo "$THEME_NAME" | tr '[:upper:]' '[:lower:]' | tr ' ' '-')
+fi
+THEME_PATH="$THEMES_DIR/$THEME_NAME"
+
+# Ensure a theme was set, and that the name cannot climb out of THEMES_DIR
+# on its way into the rm below.
+if [[ -z $THEME_NAME || $THEME_NAME == .* || $THEME_NAME == */* ]]; then
+  exit 1
+fi
+
+# Check if theme exists before attempting removal
+if [[ ! -d $THEME_PATH ]]; then
+  if [[ -d $SAMOS_PATH/themes/$THEME_NAME ]]; then
+    echo "Error: Theme '$THEME_NAME' comes with Samos and cannot be removed."
+  else
+    echo "Error: Theme '$THEME_NAME' not found."
+  fi
+  exit 1
+fi
+
+CURRENT_THEME_NAME=$(cat "$HOME/.local/state/samos/current/theme.name" 2>/dev/null || true)
+
+# Remove the folder before switching, so an overlay being removed is not staged over its bundled theme again.
+rm -rf "$THEME_PATH" || exit $?
+
+# A removed overlay leaves the bundled theme of that name to go back to; anything else leaves the default.
+if [[ $CURRENT_THEME_NAME == "$THEME_NAME" ]]; then
+  if [[ -d $SAMOS_PATH/themes/$THEME_NAME ]]; then
+    samos-theme-set "$THEME_NAME"
+  else
+    samos-theme-set "tokyo-night"
+  fi
+fi
+
+DISPLAY_NAME=$(sed -E 's/(^|-)(os\b|[a-z])/\1\U\2/g; s/-/ /g' <<<"$THEME_NAME")
+samos-notification-send -u low -g 󰸌 "$(samos-i18n theme.removed)" "$DISPLAY_NAME" || true
+echo "Removed $THEME_NAME"

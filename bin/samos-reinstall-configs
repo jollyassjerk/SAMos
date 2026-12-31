@@ -1,0 +1,35 @@
+#!/bin/bash
+
+# samos:summary=Reset Samos user configs and shipped defaults in $HOME (destructive)
+
+set -euo pipefail
+
+if (( EUID == 0 )); then
+  echo "Error: This script should not be run as root"
+  exit 1
+fi
+
+echo "Resetting Samos user configs to shipped defaults..."
+
+# /etc/skel is the same tree useradd -m copies to seed a fresh user's $HOME.
+# Replaying it over an existing user resyncs every package-shipped user
+# default in one pass: .bashrc, .config/**, .local/share/applications,
+# nautilus-python extensions, branding, hypr toggles, and migration markers.
+# Trailing dot copies dotfiles; the shell wouldn't glob them with /etc/skel/*.
+cp -af /etc/skel/. ~/
+
+samos-refresh-limine
+
+if samos-cmd-present samos-nvim-refresh; then
+  samos-nvim-refresh
+elif samos-cmd-present samos-nvim-setup; then
+  samos-nvim-setup --force
+fi
+
+# /etc/skel holds the shared defaults, so put the Snapdragon camera and video
+# decoding settings back.
+samos-install-camera
+samos-install-video-decode
+
+# They also select Superwhisper, so pick and set up dictation as first run does.
+bash "$SAMOS_PATH/install/user/first-run/dictation.sh"

@@ -1,0 +1,16 @@
+pkgname=hermes
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Hermes agent CLI - SAMos default coding agent"
+arch=('any')
+url="https://hermes-agent.nousresearch.com"
+license=('MIT')
+depends=('python' 'python-pip')
+makedepends=('git')
+source=("git+https://github.com/nousresearch/hermes-agent.git")
+sha256sums=('SKIP')
+
+package() {
+  cd "$srcdir/hermes-agent"
+  pip install --root="$pkgdir" --no-deps .
+}

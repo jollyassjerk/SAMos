@@ -1,0 +1,21 @@
+#!/bin/bash
+
+# samos:summary=Set what the Quake console starts when it first opens
+# samos:args=[agent|terminal]
+# samos:examples=samos default qconsole | samos default qconsole agent
+
+qconsole_file="$HOME/.config/samos/defaults/qconsole"
+
+case "${1:-}" in
+"")
+  cat "$qconsole_file" 2>/dev/null || echo "terminal"
+  ;;
+agent | terminal)
+  mkdir -p "${qconsole_file%/*}"
+  echo "$1" >"$qconsole_file"
+  ;;
+*)
+  echo "Usage: samos-default-qconsole [agent|terminal]" >&2
+  exit 1
+  ;;
+esac

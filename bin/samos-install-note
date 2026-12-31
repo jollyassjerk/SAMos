@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# samos:summary=Tell the user something as an install finishes, in its terminal or its notification
+# samos:args=<text>
+# samos:hidden=true
+
+echo "$1"
+
+# samos-install-progress has no terminal, so it shows these when it is done.
+if [[ -n ${SAMOS_INSTALL_NOTE:-} ]]; then
+  echo "$1" >>"$SAMOS_INSTALL_NOTE"
+fi

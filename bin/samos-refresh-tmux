@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Overwrite the user tmux config with the Samos default and reload tmux.
+
+samos-refresh-config tmux/tmux.conf
+samos-restart-tmux

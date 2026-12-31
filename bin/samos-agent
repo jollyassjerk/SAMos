@@ -1,0 +1,56 @@
+#!/bin/bash
+# samos:summary=Launch the Hermes coding agent
+# samos:args=[--prompt <text>] [--yolo] [--tui]
+# samos:examples=samos agent | samos agent --prompt "fix this bug" | samos agent --yolo
+
+set -euo pipefail
+
+prompt=""
+yolo=false
+tui=false
+
+while (($#)); do
+  case "$1" in
+    --prompt)
+      prompt="${2:?--prompt needs a value}"
+      shift 2
+      ;;
+    --yolo)
+      yolo=true
+      shift
+      ;;
+    --tui)
+      tui=true
+      shift
+      ;;
+    -h | --help)
+      echo "Usage: samos agent [--prompt <text>] [--yolo] [--tui]"
+      echo ""
+      echo "Launch the Hermes coding agent."
+      echo ""
+      echo "Options:"
+      echo "  --prompt <text>  Start with a prompt"
+      echo "  --yolo           Skip permission prompts"
+      echo "  --tui            Force terminal UI"
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+# Build the hermes command
+command=(hermes)
+if $yolo; then
+  command+=(--yolo)
+fi
+if $tui; then
+  command+=(--tui)
+fi
+if [[ -n $prompt ]]; then
+  command+=(chat --query="$prompt")
+fi
+
+exec "${command[@]}"

@@ -1,0 +1,5 @@
+#!/bin/bash
+
+# samos:summary=Detect ASUS Zenbook UX5406AA series laptops on Intel Panther Lake.
+
+samos-hw-match "ux5406aa" && samos-hw-intel-ptl

@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# samos:summary=Remove Dropbox and its bar plugin.
+# samos:requires-sudo=true
+
+echo "Removing Dropbox..."
+dropbox-cli stop 2>/dev/null || true
+# Other tray apps use libappindicator too, so it only goes when none is left
+"${SAMOS_SUDO:-sudo}" bash -ec "samos-pkg-drop dropbox dropbox-cli python-gpgme nautilus-dropbox
+if pacman -Qqt libappindicator &>/dev/null; then samos-pkg-drop libappindicator; fi" || exit
+samos-plugin-disable omarchy.dropbox
+
+echo ""
+echo "Dropbox has been removed."

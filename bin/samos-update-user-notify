@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Compatibility wrapper for samos-migrate-notify.
+# samos:hidden=true
+
+exec samos-migrate-notify "$@"

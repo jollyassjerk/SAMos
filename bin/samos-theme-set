@@ -1,0 +1,8 @@
+#!/bin/bash
+
+# samos:summary=Apply an Samos theme
+# samos:args=<theme-name>
+# samos:complete=samos-theme-list --folders
+# samos:examples=samos theme list | samos theme set "Tokyo Night"
+
+exec samos-theme-core set "$@"

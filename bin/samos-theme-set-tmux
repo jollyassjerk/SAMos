@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Sync current Samos theme environment into tmux
+# samos:hidden=true
+
+exec samos-theme-core set-tmux "$@"

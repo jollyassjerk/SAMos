@@ -1,0 +1,64 @@
+#!/bin/bash
+
+# samos:summary=Move from Chromium to Google Chrome as the default browser
+# samos:args=[--offer]
+# samos:hidden=true
+
+set -e
+
+# Sticky, so the offer stays on screen, across restarts and reboots, until it
+# is taken up or closed. Any button closes the card, so Don't Switch runs nothing.
+if [[ ${1:-} == "--offer" ]]; then
+  samos-notification-wait || exit 1
+  exec samos-notification-send --sticky -g 󰊯 "$(samos-i18n default.chromeOffer)" "$(samos-i18n default.chromeOfferBody)" \
+    --action "$(samos-i18n default.chromeOfferSwitch)" samos-default-browser-switch-to-chrome \
+    --action "$(samos-i18n default.chromeOfferDismiss)" true
+fi
+
+lock="${XDG_RUNTIME_DIR:-/tmp/samos-$EUID}/samos-update.lock"
+
+update_running() {
+  [[ -f $lock ]] && ! flock -n "$lock" true
+}
+
+# Installs from before Chrome became the default rarely have it, and installing
+# it needs a password, so the whole switch runs where one can be entered.
+if [[ ! -t 0 ]]; then
+  # A terminal opened during an update would cover the reboot prompt it ends
+  # on. Put the offer back instead: it is sticky, so it is still there after.
+  if update_running; then
+    samos-notification-send --transient -g 󰊯 "$(samos-i18n update.alreadyRunning)"
+    exec "$0" --offer
+  else
+    exec samos-launch-floating-terminal-with-presentation samos-default-browser-switch-to-chrome
+  fi
+fi
+
+# Run from a terminal, wait for the update before installing anything or
+# closing Chromium.
+if update_running; then
+  echo "Waiting for the update to finish..."
+  flock "$lock" true
+fi
+
+# Chrome is installed and the default before Chromium closes, so a failed
+# install leaves the browser that was running alone.
+samos-default-browser --install chrome
+
+# SIGTERM is Chromium's own clean shutdown, which saves the session.
+if pkill -x chromium; then
+  for _ in {1..50}; do
+    pgrep -x chromium >/dev/null || break
+    sleep 0.2
+  done
+fi
+
+mapfile -t pinned < <(samos-dock pinned)
+for i in "${!pinned[@]}"; do
+  if [[ ${pinned[i]} == "chromium" ]]; then
+    pinned[i]=google-chrome
+    samos-dock pinned "${pinned[@]}" >/dev/null
+  fi
+done
+
+samos-launch-browser

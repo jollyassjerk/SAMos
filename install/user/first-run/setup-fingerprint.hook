@@ -1,0 +1,12 @@
+#!/bin/bash
+
+set -e
+
+# Only invite when there's a reader to use and it isn't set up yet (the lock
+# PAM file is the last thing the setup writes on success).
+if samos-hw-fingerprint && [[ ! -f /etc/pam.d/samos-lock-fingerprint ]] &&
+  samos-done ensure fingerprint-setup-invitation; then
+  samos-notification-send -u critical -g 󰈷 "$(samos-i18n firstRun.fingerprintTitle)" \
+    "$(samos-i18n firstRun.fingerprintBody)" \
+    --exec samos-security-fingerprint
+fi

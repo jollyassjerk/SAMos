@@ -1,0 +1,22 @@
+#!/bin/bash
+
+# samos:group=vm
+# samos:summary=Manage Samos Tiny and Full Samos virtual machines via Omamox
+# samos:subcommand=ls [--json] — List instances with live CPU, RAM, and endpoints
+# samos:subcommand=new <name> [--full] [--size s|m|l] — Create a new Tiny or Full Samos VM
+# samos:subcommand=run [<name>] [--rm] [--control] — Launch or claim warm VM via SSH or Control
+# samos:subcommand=control <vm> [--headless] [--print] — Control a VM's remote desktop via Gliff
+# samos:subcommand=ssh <vm> [--serial] [-- <cmd...>] — SSH into a VM (or --serial console)
+# samos:subcommand=agent <vm> [--agent id] [prompt...] — Drive a VM with an Samos coding agent
+# samos:subcommand=start|stop|restart|rm <vm> — Manage instance power state or delete a VM
+# samos:subcommand=snap ls|create|restore|rm <vm> [snap] — Manage live and offline snapshots
+# samos:subcommand=image ls|pull|import|seal|rm ... — Manage Samos Cloud base images and ISOs
+# samos:subcommand=open [<vm>|--new] [--print] — Open the Omamox Web UI
+# samos:examples=samos vm ls|samos vm image pull samos-cloud|samos vm new dev1|samos vm control dev1|samos vm run --rm --control|samos vm agent dev1
+
+if samos-cmd-missing omamox; then
+  echo "omamox is not installed. Install it from omacom/omamox or via: samos pkg add omamox" >&2
+  exit 1
+fi
+
+exec omamox "$@"

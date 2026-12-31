@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# samos:summary=Cycle to the next media source and transfer playback when the current source is playing
+# samos:args=[next|previous]
+# samos:examples=samos audio source switch | samos-audio-source-switch previous
+
+direction="${1:-next}"
+
+case "$direction" in
+  next)
+    samos-shell media sourceSwitch
+    ;;
+  previous)
+    samos-shell media sourceSwitchPrevious
+    ;;
+  *)
+    echo "Usage: samos-audio-source-switch [next|previous]" >&2
+    exit 1
+    ;;
+esac

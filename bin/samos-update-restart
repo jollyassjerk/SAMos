@@ -1,0 +1,76 @@
+#!/bin/bash
+
+# samos:summary=Prompt for required reboot or service restarts after updates
+# samos:args=[--services-only|--reboot-only]
+
+kernel_modules_path="${SAMOS_KERNEL_MODULES_PATH:-/usr/lib/modules}"
+
+mode="${1:-all}"
+case "$mode" in
+  all|--services-only|--reboot-only) ;;
+  *) echo "Unknown restart phase: $mode" >&2; exit 2 ;;
+esac
+
+echo
+confirm_reboot() {
+  if [[ ${SAMOS_UPDATE_UNATTENDED:-0} == "1" ]]; then
+    echo "$(samos-i18n update.rebootLater "$1" "samos-system reboot")"
+  elif gum confirm --affirmative "$(samos-i18n common.yes)" --negative "$(samos-i18n common.no)" "$1"; then
+    samos-system reboot
+    exit 0
+  fi
+}
+
+if [[ $mode != "--services-only" ]]; then
+  running_kernel=$(uname -r)
+  kernel_updated=true
+
+  # Every kernel package owns modules.builtin; Arch Linux ARM's ships no vmlinuz here (#12440).
+  if [[ -f $kernel_modules_path/$running_kernel/modules.builtin ]] &&
+    pacman -Qo -- "$kernel_modules_path/$running_kernel/modules.builtin" &>/dev/null; then
+    kernel_updated=false
+  fi
+
+  if [[ $kernel_updated == "true" ]]; then
+    confirm_reboot "$(samos-i18n update.kernelReboot)"
+  elif [[ -f $HOME/.local/state/samos/reboot-required ]]; then
+    confirm_reboot "$(samos-i18n update.rebootRequired)"
+  fi
+
+  hyprland_updated=false
+  while IFS= read -r hyprland_pid; do
+    [[ -n $hyprland_pid ]] || continue
+    if [[ $(readlink "/proc/$hyprland_pid/exe" 2>/dev/null) == *"(deleted)"* ]]; then
+      hyprland_updated=true
+      break
+    fi
+  done < <(pgrep -x Hyprland 2>/dev/null)
+  if [[ $hyprland_updated == "true" ]]; then
+    confirm_reboot "$(samos-i18n update.hyprlandReboot)"
+  fi
+fi
+
+# An updater already running across a package upgrade calls this freshly
+# installed service phase before reloading the shell and its update checker.
+if [[ $mode == "--services-only" && ${SAMOS_UPDATE_LOGGED:-} == "1" && ! -f /var/lib/samos/first-update ]]; then
+  sudo -n install -D -m 0644 /dev/null /var/lib/samos/first-update || true
+fi
+
+if [[ $mode != "--reboot-only" ]]; then
+  for file in "$HOME"/.local/state/samos/restart-*-required; do
+    if [[ -f $file ]]; then
+      filename=$(basename "$file")
+      service=$(echo "$filename" | sed 's/restart-\(.*\)-required/\1/')
+      echo "$(samos-i18n update.restartingService "$service")"
+      samos-state clear "$filename"
+      samos-restart-"$service"
+    fi
+  done
+
+  # Updates routinely replace the shell's QML, and a stale process can lazy-load
+  # new files into old code. A restart failure (locked session, ssh, TTY) only
+  # prints its reason: the next update or login gets a fresh shell anyway.
+  echo -e "\e[32m\n$(samos-i18n update.restartingShell)\e[0m"
+  echo "$(samos-i18n update.pluginsReloaded)"
+  samos-restart-shell || true
+fi

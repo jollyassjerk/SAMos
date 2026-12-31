@@ -1,0 +1,187 @@
+#!/bin/bash
+
+# samos:summary=Point Samos at a local checkout after reboot
+# samos:group=dev
+# samos:args=<path-to-checkout> [--no-reboot]
+# samos:examples=samos dev link ~/samos
+
+set -euo pipefail
+
+if (( EUID == 0 )); then
+  echo "Error: run samos-dev-link as your user, not under sudo." >&2
+  exit 1
+fi
+
+prompt_reboot=1
+
+# sudo resolves a bare command name against secure_path, never the caller's
+# PATH, so a dev-linked checkout is invisible to `sudo samos-*`: a command the
+# package does not ship yet fails outright, and one it does ship silently runs
+# the packaged copy while every unprivileged call runs the checkout. Prepending
+# the checkout's bin keeps root on the code being edited — the same trust the
+# link already extends to every system script Samos runs out of $SAMOS_PATH.
+sudoers_file="/etc/sudoers.d/samos-dev-path"
+system_secure_path="/usr/local/sbin:/usr/local/bin:/usr/bin"
+
+if (( $# < 1 || $# > 2 )) || [[ $1 == "-h" || $1 == "--help" ]]; then
+  cat <<USAGE
+Usage: samos dev link <path-to-checkout> [--no-reboot]
+
+Writes /etc/omarchy.conf so SAMOS_PATH resolves to <path-to-checkout>
+after reboot. This intentionally does not rewrite the running Hyprland,
+systemd, shell, or app-launcher environment; reboot to make every layer agree.
+
+Affects only \$SAMOS_PATH-resolved trees: bin/, default/, shell/,
+themes/, applications/, config/. Files installed at fixed system paths
+(/etc/, /usr/lib/systemd/, udev rule bodies, /etc/skel after user
+creation) are NOT covered — for those, use samos-dev-pkg-test to build
+and install the package from the checkout.
+
+Go cores under cmd/ are built into the checkout's bin/ here. Link again
+after changing cmd/.
+
+Also writes $sudoers_file so sudo resolves samos-*
+from the checkout instead of the packaged copies, and links every agent
+harness's Samos skills to the checkout's. Those take effect immediately,
+no reboot needed.
+
+Use --no-reboot when another command will handle the reboot prompt.
+USAGE
+  exit 0
+fi
+
+if (( $# == 2 )); then
+  if [[ $2 == "--no-reboot" ]]; then
+    prompt_reboot=0
+  else
+    echo "Usage: samos dev link <path-to-checkout> [--no-reboot]" >&2
+    exit 1
+  fi
+fi
+
+omarchy_conf_quote() {
+  local value="$1"
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  value=${value//\$/\\\$}
+  value=${value//\`/\\\`}
+  printf '"%s"' "$value"
+}
+
+# A double-quoted sudoers string takes a backslash escape for a literal
+# backslash or quote, and nothing else — a checkout path with a space in it is
+# already covered by the quotes.
+sudoers_quote() {
+  local value="$1"
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  printf '"%s"' "$value"
+}
+
+target=$(realpath -e "$1" 2>/dev/null) || {
+  echo "Error: path does not exist: $1" >&2
+  exit 1
+}
+
+for required in bin default shell; do
+  if [[ ! -d $target/$required ]]; then
+    echo "Warning: $target/$required not found — does this look like an Samos source checkout?" >&2
+  fi
+done
+
+# Staged and parsed before anything is installed: a sudoers file sudo refuses to
+# read takes every rule after it down with it, including the %wheel grant, and
+# the password prompt needed to undo that is on the other side of the breakage.
+staged_sudoers=$(mktemp)
+staged_cores=""
+trap 'rm -rf "$staged_sudoers" ${staged_cores:+"$staged_cores"}' EXIT
+
+{
+  printf 'Defaults secure_path='
+  sudoers_quote "$target/bin:$system_secure_path"
+  printf '\n'
+} >"$staged_sudoers"
+
+if ! visudo -cf "$staged_sudoers" >/dev/null; then
+  echo "Error: refusing to install an invalid $sudoers_file for $target" >&2
+  exit 1
+fi
+
+# Only accept a packaged fallback core that both PATH and sudo's secure_path
+# resolve (or an explicit test override that is also on PATH).
+packaged_core_path() {
+  local name="$1" dir
+  if [[ -n ${SAMOS_DEV_TEST_SYSTEM_BIN_DIR+x} ]]; then
+    dir=${SAMOS_DEV_TEST_SYSTEM_BIN_DIR%/}
+    [[ -n $dir && :$PATH: == *":$dir:"* && -x $dir/${name}-core ]] && printf '%s' "$dir/${name}-core"
+    return 0
+  fi
+  local IFS=:
+  for dir in $system_secure_path; do
+    if [[ :$PATH: == *":$dir:"* && -x $dir/${name}-core ]]; then
+      printf '%s' "$dir/${name}-core"
+      return 0
+    fi
+  done
+}
+
+built_cores=()
+fallback_cores=()
+for mod in "$target"/cmd/*/go.mod; do
+  [[ -e $mod ]] || continue
+  dir=${mod%/go.mod}
+  name=${dir##*/}
+  if [[ -z $staged_cores ]]; then
+    mkdir -p "$target/bin"
+    staged_cores=$(mktemp -d "$target/bin/.samos-dev-link.XXXXXX")
+  fi
+  # An inactive mise shim is on PATH, but `go` cannot run until a config selects
+  # a version. Probe in the module directory, where the build itself runs, so a
+  # project Go selected by the caller's cwd cannot hide an unusable shim here.
+  if command -v go >/dev/null && (cd "$dir" && go version >/dev/null 2>&1 && CGO_ENABLED=0 go build -trimpath -o "$staged_cores/${name}-core" .); then
+    built_cores+=("$name")
+  else
+    fallback=$(packaged_core_path "$name")
+    if [[ -n $fallback ]]; then
+      echo "Warning: couldn't build ${name}-core, which takes Go. Falling back to $fallback." >&2
+      fallback_cores+=("$name")
+    else
+      echo "Error: couldn't build ${name}-core (requires Go) and no packaged ${name}-core is installed." >&2
+      exit 1
+    fi
+  fi
+done
+
+for name in "${built_cores[@]}"; do
+  mv -f -- "$staged_cores/${name}-core" "$target/bin/${name}-core"
+done
+for name in "${fallback_cores[@]}"; do
+  rm -f -- "$target/bin/${name}-core"
+done
+
+{
+  printf 'export SAMOS_PATH='
+  omarchy_conf_quote "$target"
+  printf '\n'
+} | sudo tee /etc/omarchy.conf >/dev/null
+
+sudo install -Dm440 -o root -g root "$staged_sudoers" "$sudoers_file"
+
+echo "Pointed Samos at $target"
+echo "sudo now resolves samos-* from $target/bin"
+
+# Agents read the skills of the code they run. The checkout's own command
+# does it, since the package's may predate it; a checkout older than the
+# command keeps the links it has.
+if [[ -x $target/bin/samos-agent-skills-link ]]; then
+  "$target/bin/samos-agent-skills-link" "$target"
+  echo "Agent skills now link to $target/default/agents/skills"
+fi
+if [[ -x $target/bin/samos-agent-pi-defaults ]]; then
+  "$target/bin/samos-agent-pi-defaults" "$target"
+fi
+echo
+
+if (( prompt_reboot )) && gum confirm "Reboot now to activate?"; then
+  samos-system reboot
+fi

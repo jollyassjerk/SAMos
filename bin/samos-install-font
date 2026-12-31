@@ -1,0 +1,18 @@
+#!/bin/bash
+
+# samos:summary=Install a Nerd Font package and switch the system to it
+# samos:args=<display-name> <package> <family>
+# samos:examples=samos install font 'Cascadia Mono' ttf-cascadia-mono-nerd 'CaskaydiaMono Nerd Font'
+
+name="${1-}"
+package="${2-}"
+family="${3-}"
+
+if [[ -z $name || -z $package || -z $family ]]; then
+  echo "Usage: samos-install-font <display-name> <package> <family>" >&2
+  exit 1
+fi
+
+# samos-install-progress runs one command, so this one installs and switches.
+install_and_set='samos-pkg-add-curated "$1" && sleep 2 && samos-font-set "$2"'
+exec samos-install-progress -- "$name" bash -c "$install_and_set" samos-install-font "$package" "$family"

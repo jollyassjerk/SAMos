@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Apply the current theme color to Chromium, Chrome, Edge, and Brave
+# samos:hidden=true
+
+exec samos-theme-core set-browser "$@"

@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Toggle dedicated vs integrated GPU mode (the old name of samos-device-gpu-hybrid).
+# samos:hidden=true
+
+# Kept for bindings, menus and scripts that still call it by this name.
+exec samos-device-gpu-hybrid "$@"

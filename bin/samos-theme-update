@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# samos:summary=Update user-installed git themes
+
+mapfile -t themes < <(samos-theme-extras)
+current=$(cat "$HOME/.local/state/samos/current/theme.name" 2>/dev/null)
+
+for theme in "${themes[@]}"; do
+  echo "Updating: $(basename "$theme")"
+  if [[ -f $theme/.git/samos-marketplace ]]; then
+    samos-theme-fetch "$(basename "$theme")"
+  else
+    git -C "$theme" pull
+  fi || { failed=1; continue; }
+
+  # The desktop runs on a copy of the theme in use.
+  if [[ $(basename "$theme") == "$current" ]]; then samos-theme-refresh; fi
+done
+
+exit ${failed:-0}

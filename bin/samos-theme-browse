@@ -1,0 +1,5 @@
+#!/bin/bash
+
+# samos:summary=Browse the themes on themes.omarchy.org and install one
+
+samos-shell shell summon omarchy.theme-browser '{}'

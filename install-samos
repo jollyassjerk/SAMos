@@ -1,0 +1,266 @@
+#!/usr/bin/env bash
+# SAMos installer — run from the live USB:
+#   curl -fsSL https://raw.githubusercontent.com/jollyassjerk/SAMos/main/install-samos | sudo bash
+#
+# Installs SAMos (Omarchy-based, branded) to disk.
+# Commands are `samos upgrade`, `samos theme set`, `samos agent` (Hermes), etc.
+#
+# Prompts read from /dev/tty so the script works when piped from curl.
+
+set -euo pipefail
+
+if [[ $EUID -ne 0 ]]; then
+   echo "Error: Run as root (sudo -i)."
+   exit 1
+fi
+
+LOG=/tmp/samos-install.log
+exec > >(tee -a "$LOG") 2>&1
+
+echo "============================================================"
+echo "  SAMos Installer"
+echo "============================================================"
+echo ""
+
+lsblk -d -p -n -o NAME,SIZE,MODEL | grep -E "sd|nvme|vd"
+echo ""
+read -rp "Enter target drive to WIPE (e.g. /dev/nvme0n1 or /dev/sda or /dev/vda): " DISK < /dev/tty
+read -rp "ALL DATA ON $DISK WILL BE DESTROYED. Type 'YES' to continue: " CONFIRM < /dev/tty
+[[ "${CONFIRM:-}" == "YES" ]] || exit 1
+
+[[ -b "$DISK" ]] || { echo "Error: $DISK is not a block device." >&2; exit 1; }
+
+read -rp "Enter your username [default: sean]: " USERNAME < /dev/tty
+USERNAME=${USERNAME:-sean}
+read -rsp "Enter password for $USERNAME (and root): " PASSWORD < /dev/tty
+echo ""
+read -rp "Enter hostname [default: samos]: " HOSTNAME < /dev/tty
+HOSTNAME=${HOSTNAME:-samos}
+
+read -rp "Encrypt disk? [Y/n]: " ENCRYPT_ANSWER < /dev/tty
+ENCRYPT_ANSWER=${ENCRYPT_ANSWER:-Y}
+if [[ "$ENCRYPT_ANSWER" =~ ^[Nn](o)?$ ]]; then
+    ENCRYPTED=no
+else
+    ENCRYPTED=yes
+fi
+
+DISK_PASSPHRASE=""
+if [[ "$ENCRYPTED" == "yes" ]]; then
+    read -rsp "Enter disk encryption passphrase: " DISK_PASSPHRASE < /dev/tty
+    echo ""
+    [[ -n "$DISK_PASSPHRASE" ]] || { echo "Error: empty encryption passphrase" >&2; exit 1; }
+    read -rsp "Repeat disk encryption passphrase: " DISK_PASSPHRASE2 < /dev/tty
+    echo ""
+    [[ "$DISK_PASSPHRASE" == "$DISK_PASSPHRASE2" ]] || { echo "Error: passphrases do not match" >&2; exit 1; }
+    unset DISK_PASSPHRASE2
+fi
+
+# Never wipe the live disk
+LIVE_ROOT_SRC="$(findmnt -n -o SOURCE / 2>/dev/null || true)"
+if [[ -n "$LIVE_ROOT_SRC" ]]; then
+    LIVE_DISK="$(lsblk -no PKNAME "$LIVE_ROOT_SRC" 2>/dev/null | head -n1 || true)"
+    if [[ -n "$LIVE_DISK" && "/dev/$LIVE_DISK" == "$DISK" ]]; then
+        echo "Refusing to wipe $DISK: it hosts the running live environment." >&2
+        exit 1
+    fi
+fi
+
+umount -R /mnt 2>/dev/null || true
+
+# --- Partition ---
+if [[ "$ENCRYPTED" == "yes" ]]; then
+    echo "[*] Partitioning $DISK (EFI + /boot + LUKS2 root)..."
+    wipefs -af "$DISK"
+    sgdisk -Z "$DISK"
+    # 512 MiB EFI, 1 GiB /boot, rest LUKS2 root
+    sgdisk -n 1:0:+512M -t 1:ef00 -c 1:"EFI" "$DISK"
+    sgdisk -n 2:0:+1G -t 2:8300 -c 2:"BOOT" "$DISK"
+    sgdisk -n 3:0:0 -t 3:8309 -c 3:"CRYPT" "$DISK"
+    partprobe "$DISK"
+    sleep 2
+
+    if [[ "$DISK" == *"nvme"* || "$DISK" == *"mmcblk"* ]]; then
+        PART_EFI="${DISK}p1"
+        PART_BOOT="${DISK}p2"
+        PART_CRYPT="${DISK}p3"
+    else
+        PART_EFI="${DISK}1"
+        PART_BOOT="${DISK}2"
+        PART_CRYPT="${DISK}3"
+    fi
+
+    mkfs.ext4 -F "$PART_BOOT"
+    LUKS_NAME="samosroot"
+    printf '%s\n' "$DISK_PASSPHRASE" | cryptsetup luksFormat \
+        --type luks2 --cipher aes-xts-plain64 --key-size 512 \
+        --hash sha512 --pbkdf argon2id --batch-mode --key-file - "$PART_CRYPT"
+    printf '%s\n' "$DISK_PASSPHRASE" | cryptsetup open \
+        --type luks2 --key-file - "$PART_CRYPT" "$LUKS_NAME"
+    PART_ROOT="/dev/mapper/$LUKS_NAME"
+    LUKS_UUID="$(blkid -s UUID -o value "$PART_CRYPT")"
+    mkfs.btrfs -f "$PART_ROOT"
+else
+    echo "[*] Partitioning $DISK (EFI + /boot + Btrfs root)..."
+    wipefs -af "$DISK"
+    sgdisk -Z "$DISK"
+    sgdisk -n 1:0:+512M -t 1:ef00 -c 1:"EFI" "$DISK"
+    sgdisk -n 2:0:+1G -t 2:8300 -c 2:"BOOT" "$DISK"
+    sgdisk -n 3:0:0 -t 3:8300 -c 3:"ROOT" "$DISK"
+    partprobe "$DISK"
+    sleep 2
+
+    if [[ "$DISK" == *"nvme"* || "$DISK" == *"mmcblk"* ]]; then
+        PART_EFI="${DISK}p1"
+        PART_BOOT="${DISK}p2"
+        PART_ROOT="${DISK}p3"
+    else
+        PART_EFI="${DISK}1"
+        PART_BOOT="${DISK}2"
+        PART_ROOT="${DISK}3"
+    fi
+
+    mkfs.ext4 -F "$PART_BOOT"
+    mkfs.btrfs -f "$PART_ROOT"
+    LUKS_UUID=""
+fi
+
+mkfs.fat -F32 "$PART_EFI"
+ROOT_UUID="$(blkid -s UUID -o value "$PART_ROOT")"
+
+# --- Mount ---
+mount "$PART_ROOT" /mnt 2>/dev/null || { mount -o subvol=@ "$PART_ROOT" /mnt; }
+btrfs subvolume create /mnt/@ 2>/dev/null || true
+btrfs subvolume create /mnt/@home 2>/dev/null || true
+btrfs subvolume create /mnt/@snapshots 2>/dev/null || true
+umount /mnt 2>/dev/null || true
+
+mount -o noatime,compress=zstd,subvol=@ "$PART_ROOT" /mnt
+mkdir -p /mnt/boot /mnt/home /mnt/.snapshots /mnt/boot/efi
+mount "$PART_BOOT" /mnt/boot
+mount -o noatime,compress=zstd,subvol=@home "$PART_ROOT" /mnt/home
+mount -o noatime,compress=zstd,subvol=@snapshots "$PART_ROOT" /mnt/.snapshots
+mount "$PART_EFI" /mnt/boot/efi
+
+# --- Bootstrap base Arch ---
+echo "[*] Bootstrapping base Arch system..."
+pacstrap /mnt base linux linux-firmware base-devel networkmanager git sudo archlinux-keyring \
+    grub efibootmgr dosfstools btrfs-progs cryptsetup \
+    NetworkManager iwd iw wpa_supplicant dhcpcd curl \
+    hyprland quickshell foot greetd hyprlock \
+    nvim plain folio omaview \
+    google-chrome \
+    noto-fonts ttf-jetbrains-mono-nerd-basic \
+    yay \
+    2>&1 | tail -5
+
+genfstab -U /mnt >> /mnt/etc/fstab
+
+# --- Copy SAMos repo to target ---
+echo "[*] Copying SAMos repo to target..."
+rm -rf /mnt/root/SAMos
+SOURCE_REPO=""
+if [[ -d /opt/SAMos ]]; then SOURCE_REPO="/opt/SAMos"; fi
+if [[ -d /home/live/.local/share/SAMos ]]; then SOURCE_REPO="/home/live/.local/share/SAMos"; fi
+if [[ -f "/proc/1/cwd" ]] && [[ -d "$(dirname "$(readlink /proc/1/cwd)")/.git" ]]; then
+    SOURCE_REPO="$(dirname "$(readlink /proc/1/cwd)")"
+fi
+
+if [[ -n "$SOURCE_REPO" && -d "$SOURCE_REPO/.git" ]]; then
+    cp -a "$SOURCE_REPO" /mnt/root/SAMos
+else
+    arch-chroot /mnt git clone https://github.com/jollyassjerk/SAMos.git /root/SAMos
+fi
+rm -rf /mnt/root/SAMos/.git /mnt/root/SAMos/out
+arch-chroot /mnt git -C /root/SAMos init -b main 2>/dev/null || true
+arch-chroot /mnt git -C /root/SAMos add -A 2>/dev/null || true
+arch-chroot /mnt git -C /root/SAMos commit -m "SAMos install snapshot" 2>/dev/null || true
+
+# --- Install SAMos scripts to /usr/local/bin ---
+echo "[*] Installing SAMos commands..."
+mkdir -p /mnt/usr/local/bin
+for script in /mnt/root/SAMos/bin/samos*; do
+    [[ -f "$script" ]] || continue
+    bname="$(basename "$script")"
+    cp "$script" "/mnt/usr/local/bin/$bname"
+    chmod 755 "/mnt/usr/local/bin/$bname"
+done
+
+# --- Install SAMos-specific tools (hermes, samocalc, samowrite) ---
+echo "[*] Installing SAMos tools..."
+# samocalc, samowrite are in bin/ already copied above
+# hermes needs pip install
+arch-chroot /mnt pip install hermes 2>/dev/null || echo "[!] hermes pip install failed — install manually after first boot"
+
+# --- Set up users and passwords ---
+echo "root:$PASSWORD" | arch-chroot /mnt chpasswd
+arch-chroot /mnt useradd -m -G wheel,audio,video,storage,lp -s /bin/bash "$USERNAME" 2>/dev/null || true
+echo "$USERNAME:$PASSWORD" | arch-chroot /mnt chpasswd
+echo "%wheel ALL=(ALL:ALL) NOPASSWD: ALL" > /mnt/etc/sudoers.d/99-samos
+chmod 440 /mnt/etc/sudoers.d/99-samos
+
+# --- Enable services ---
+arch-chroot /mnt systemctl enable NetworkManager 2>/dev/null || true
+arch-chroot /mnt systemctl enable sshd.service 2>/dev/null || true
+arch-chroot /mnt systemctl enable greetd.service 2>/dev/null || true
+
+# --- Apply branding ---
+echo "[*] Applying SAMos branding..."
+# Copy branding files from the repo on the target
+REPO_DIR="/mnt/root/SAMos"
+mkdir -p /mnt/usr/share/samos/backgrounds
+cp "$REPO_DIR/assets/wallpaper-retro.png" /mnt/usr/share/samos/backgrounds/ 2>/dev/null || true
+cp "$REPO_DIR/assets/wallpaper.png" /mnt/usr/share/samos/backgrounds/ 2>/dev/null || true
+cp "$REPO_DIR/assets/wallpaper.jpeg" /mnt/usr/share/samos/backgrounds/ 2>/dev/null || true
+mkdir -p /mnt/usr/share/plymouth/themes/samos
+cp "$REPO_DIR/assets/boot-splash.png" /mnt/usr/share/plymouth/themes/samos/logo.png 2>/dev/null || true
+mkdir -p /mnt/usr/share/samos
+cp "$REPO_DIR/assets/samos-logo.png" /mnt/usr/share/samos/ 2>/dev/null || true
+
+# Limine background on ESP
+cp "$REPO_DIR/assets/boot-splash.bmp" /mnt/boot/efi/samos-background.bmp 2>/dev/null || true
+
+# Set default wallpaper for the new user (symlink in user state)
+USER_HOME="/mnt/home/$USERNAME"
+if [[ -d "$USER_HOME" ]]; then
+    mkdir -p "$USER_HOME/.local/state/samos/current"
+    ln -sfn /usr/share/samos/backgrounds/wallpaper-retro.png \
+        "$USER_HOME/.local/state/samos/current/background"
+    mkdir -p "$USER_HOME/.config/samos/backgrounds/default"
+    cp "$REPO_DIR/assets/wallpaper-retro.png" \
+        "$USER_HOME/.config/samos/backgrounds/default/wallpaper-retro.png" 2>/dev/null || true
+    cp "$REPO_DIR/assets/wallpaper.png" \
+        "$USER_HOME/.config/samos/backgrounds/default/wallpaper.png" 2>/dev/null || true
+    cp "$REPO_DIR/assets/wallpaper.jpeg" \
+        "$USER_HOME/.config/samos/backgrounds/default/wallpaper.jpeg" 2>/dev/null || true
+    chown -R "$USERNAME:$USERNAME" "$USER_HOME/.local" "$USER_HOME/.config/samos"
+fi
+
+# --- Bootloader ---
+echo "[*] Installing bootloader..."
+# Install GRUB for compatibility (Omarchy uses Limine, but GRUB works on MacBook Air)
+if [[ "$DISK" == *"nvme"* || "$DISK" == *"mmcblk"* ]]; then
+    EFI_PART="${DISK}p1"
+else
+    EFI_PART="${DISK}1"
+fi
+arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=SAMos 2>/dev/null || true
+arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg 2>/dev/null || true
+
+# --- Cleanup ---
+rm -f /mnt/root/install_vars.env
+umount -R /mnt 2>/dev/null || true
+if [[ -n "${LUKS_NAME:-}" ]]; then
+    cryptsetup close "$LUKS_NAME" 2>/dev/null || true
+fi
+
+echo ""
+echo "============================================================"
+echo "  SAMos installation complete!"
+echo "  Reboot into your new SAMos system."
+echo ""
+echo "  After first boot, run:"
+echo "    samos update        (pull latest SAMos config + packages)"
+echo "    samos theme set     (pick a theme)"
+echo "    samos agent         (launch Hermes)"
+echo "============================================================"

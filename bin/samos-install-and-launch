@@ -1,0 +1,19 @@
+#!/bin/bash
+
+# samos:summary=Install a packaged app with a notification that opens it once it finishes
+# samos:args=<display-name> <packages> <desktop-id>
+# samos:examples=samos install and launch 'Grok Build' cursor-bin cursor
+
+name="${1-}"
+packages="${2-}"
+desktop_id="${3-}"
+
+if [[ -z $name || -z $packages || -z $desktop_id ]]; then
+  echo "Usage: samos-install-and-launch <display-name> <packages> <desktop-id>" >&2
+  exit 1
+fi
+
+# -d '' reads past newlines and always ends at EOF.
+read -r -d '' -a package_list <<<"$packages" || true
+
+exec samos-install-progress --open "$desktop_id" -- "$name" samos-pkg-add-curated "${package_list[@]}"

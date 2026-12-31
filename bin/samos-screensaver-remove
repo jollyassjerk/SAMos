@@ -1,0 +1,46 @@
+#!/bin/bash
+
+# samos:summary=Remove a screensaver from ~/.config/samos/screensavers
+# samos:args=[screensaver]
+# samos:examples=samos screensaver remove night-drive
+
+SCREENSAVERS="$HOME/.config/samos/screensavers"
+
+if [[ -z $1 ]]; then
+  screensavers=()
+  for scene in "$SCREENSAVERS"/*/Screensaver.qml; do
+    [[ -f $scene ]] || continue
+    screensaver=${scene%/Screensaver.qml}
+    screensavers+=("${screensaver##*/}")
+  done
+
+  if (( ${#screensavers[@]} > 0 )); then
+    NAME=$(samos-menu-select "$(samos-i18n screensaver.removeTitle)" "${screensavers[@]}" -- --width 520 --maxheight 520)
+  else
+    echo "No screensavers of your own to remove."
+    exit 1
+  fi
+else
+  NAME="$1"
+fi
+
+# Ensure a screensaver was picked, and that the name cannot climb out of
+# ~/.config/samos/screensavers on its way into the rm below.
+if [[ ! $NAME =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+  exit 1
+fi
+
+if [[ ! -d $SCREENSAVERS/$NAME ]]; then
+  if [[ $NAME == "terminal-effects" || -d $SAMOS_PATH/default/screensavers/$NAME ]]; then
+    echo "Error: $NAME comes with Samos and cannot be removed."
+  else
+    echo "Error: No screensaver called $NAME in ~/.config/samos/screensavers."
+  fi
+  exit 1
+fi
+
+# Once it is gone, samos-screensaver-current answers Terminal Effects, or the
+# shipped screensaver this one stood in for.
+rm -rf "${SCREENSAVERS:?}/$NAME"
+samos-notification-send "$(samos-i18n screensaver.removed)" "$NAME" || true
+echo "Removed $NAME"

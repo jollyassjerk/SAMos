@@ -1,0 +1,54 @@
+#!/bin/bash
+
+# samos:summary=Pick a shell plugin to enable, disable, clone, or remove
+# samos:group=menu
+# samos:name=plugin
+# samos:args=<enable|disable|clone|remove>
+
+set -euo pipefail
+
+PLUGIN_ICON=$'\U000f0431'
+
+case "${1:-}" in
+  enable) filter='(.enabled | not)' ;;
+  disable) filter='.canDisable and .enabled' ;;
+  clone) filter='.firstParty and (.id as $id | ($plugins | map(.clonedFrom // "") | index($id)) == null)' ;;
+  remove) filter='(.firstParty | not)' ;;
+  *)
+    echo "Usage: samos-menu-plugin <enable|disable|clone|remove>" >&2
+    exit 1
+    ;;
+esac
+
+# Whole sentences per verb, so a translation can inflect the verb.
+case $1 in
+  enable) title=$(samos-i18n plugin.enableTitle) none=$(samos-i18n plugin.noneToEnable) ;;
+  disable) title=$(samos-i18n plugin.disableTitle) none=$(samos-i18n plugin.noneToDisable) ;;
+  clone) title=$(samos-i18n plugin.cloneTitle) none=$(samos-i18n plugin.noneToClone) ;;
+  remove) title=$(samos-i18n plugin.removeTitle) none=$(samos-i18n plugin.noneToRemove) ;;
+esac
+
+plugins=$(samos-plugin-list --json)
+
+# The id rides along as row subtext: it tells same-named plugins apart on
+# screen and comes back with the selection as the key to act on.
+rows=$(jq -r --arg icon "$PLUGIN_ICON" \
+  ". as \$plugins
+   | .[] | select($filter)
+   | \$icon + \"\\t\" + .name + \"\\t\" + .id" <<<"$plugins")
+[[ -n $rows ]] || { samos-notification-send -u low "$none"; exit 0; }
+
+selection=$(samos-menu-select "$title" <<<"$rows") || exit 0
+[[ -n $selection ]] || exit 0
+
+id=$(cut -f2 <<<"$selection")
+[[ -n $id ]] || exit 1
+
+if [[ $1 == "clone" ]]; then
+  samos-launch-floating-terminal-with-presentation \
+    "samos-plugin-clone $(printf '%q' "$id") --edit"
+elif [[ $1 == "remove" ]]; then
+  samos-launch-floating-terminal-with-presentation "samos-plugin-remove $(printf '%q' "$id")"
+else
+  "samos-plugin-$1" "$id"
+fi

@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Returns true when clamshell mode is active
+# samos:hidden=true
+
+# Clamshell = lid closed while driving one or more external monitors.
+samos-hw-laptop-closed && samos-hw-external-monitors

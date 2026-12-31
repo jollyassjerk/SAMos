@@ -1,0 +1,6 @@
+#!/bin/bash
+# samos:summary=Launch emojis
+# samos:group=menu
+# samos:examples=samos menu emoji
+
+samos-shell shell toggle omarchy.emojis

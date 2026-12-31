@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Check if a toggle is enabled (flag file exists)
+# samos:args=<flag-name>
+
+[[ -f "$HOME/.local/state/samos/toggles/$1" ]]

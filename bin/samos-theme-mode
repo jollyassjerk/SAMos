@@ -1,0 +1,49 @@
+#!/bin/bash
+
+# samos:summary=Show or switch between a theme's light and dark mode
+# samos:args=[light|dark|toggle]
+# samos:examples=samos theme mode | samos theme mode light | samos theme mode toggle
+
+# The choice holds for every theme that comes in both.
+
+CURRENT_THEME="$HOME/.local/state/samos/current/theme"
+CHOSEN_MODE="$HOME/.local/state/samos/theme-mode"
+
+current=$(samos-theme-color mode)
+mode="${1:-}"
+
+case "$mode" in
+  "")
+    echo "$current"
+    exit
+    ;;
+  light | dark) ;;
+  toggle) [[ $current == "light" ]] && mode="dark" || mode="light" ;;
+  *)
+    echo "Usage: samos theme mode [light|dark|toggle]" >&2
+    exit 1
+    ;;
+esac
+
+if [[ ! -f $CURRENT_THEME/theme.toml ]] || ! samos-theme-unpack --modes "$CURRENT_THEME/theme.toml" 2>/dev/null | grep -qx "$mode"; then
+  echo "$(samos-theme-current) has no $mode mode" >&2
+  exit 1
+fi
+
+previous=$(cat "$CHOSEN_MODE" 2>/dev/null)
+echo "$mode" >"$CHOSEN_MODE"
+
+# A theme with wallpapers for one mode may not have the current one in the other,
+# and one Samos drew from the colors is drawn again.
+theme=$(<"$HOME/.local/state/samos/current/theme.name")
+backgrounds="$(samos-theme-dir "$theme")/backgrounds"
+current_background=$(readlink "$HOME/.local/state/samos/current/background")
+apply=(samos-theme-refresh)
+if [[ -d $backgrounds/light || -d $backgrounds/dark || $current_background == */theme/backgrounds/omarchy.png ]]; then
+  apply=(env SAMOS_THEME_KEEP_BACKGROUND=1 samos-theme-set "$theme")
+fi
+
+if ! "${apply[@]}" || [[ $(samos-theme-color mode) != "$mode" ]]; then
+  [[ -n $previous ]] && echo "$previous" >"$CHOSEN_MODE" || rm "$CHOSEN_MODE"
+  exit 1
+fi

@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# samos:summary=Install the HEY CLI and set it up
+
+set -euo pipefail
+
+samos-pkg-add-curated hey-cli
+
+# Signs in and connects the coding agents it finds.
+hey setup

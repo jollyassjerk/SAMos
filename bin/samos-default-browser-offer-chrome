@@ -1,0 +1,11 @@
+#!/bin/bash
+
+# samos:summary=Offer to move from Chromium to Google Chrome as the default browser
+# samos:hidden=true
+
+# Queued for the login after the update that brings the offer. A browser chosen
+# since then is left alone; failing to reach the notification server keeps it
+# queued for the next login.
+if [[ $(samos-cmd-default-browser) == "chromium.desktop" ]]; then
+  exec samos-default-browser-switch-to-chrome --offer
+fi

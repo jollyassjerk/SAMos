@@ -1,0 +1,26 @@
+#!/bin/bash
+
+# samos:summary=Prompt for confirmation before starting an update
+
+for arg in "$@"; do
+  if [[ $arg == "--" ]]; then
+    break
+  elif [[ $arg == "-h" || $arg == "--help" ]]; then
+    exec samos update confirm --help
+  fi
+done
+
+gum style --border normal --padding "1 2" \
+  "$(samos-i18n update.ready)" \
+  "" \
+  "• $(samos-i18n update.cannotStop)" \
+  "• $(samos-i18n update.connectPower)" \
+  "" \
+  "$(samos-i18n update.whatsNew "https://github.com/omacom/samos/releases/latest")"
+
+echo
+
+if ! gum confirm --affirmative "$(samos-i18n common.yes)" --negative "$(samos-i18n common.no)" "$(samos-i18n update.continue)"; then
+  echo "$(samos-i18n update.cancelled)"
+  exit 1
+fi

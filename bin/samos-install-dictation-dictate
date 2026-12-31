@@ -1,0 +1,16 @@
+#!/bin/bash
+
+# samos:summary=Install Samos Dictation
+
+set -e
+
+echo "Installing Samos Dictation..."
+packages=(samos-dictation)
+# The NPU is about twice as fast as the processor on Panther Lake. Older ones aren't tested.
+if samos-hw-intel-ptl; then
+  packages+=(samos-dictation-npu)
+fi
+samos-pkg-add-curated "${packages[@]}"
+samos-dictation-use dictate
+samos-restart-hyprctl
+samos-notification-send -g  "$(samos-i18n dictation.dictateReady)" "$(samos-i18n dictation.hint)"

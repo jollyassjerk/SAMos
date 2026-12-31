@@ -1,0 +1,16 @@
+#!/bin/bash
+
+# samos:summary=List available screensavers
+
+# Terminal Effects is the screensaver Samos starts with, and comes first. The
+# rest are folders holding a Screensaver.qml: the ones Samos ships and the
+# ones made or installed in ~/.config/samos/screensavers. "theme" is the
+# current theme's own, which isn't picked.
+echo terminal-effects
+
+for scene in "$SAMOS_PATH/default/screensavers"/*/Screensaver.qml ~/.config/samos/screensavers/*/Screensaver.qml; do
+  [[ -f $scene ]] || continue
+  name=${scene%/Screensaver.qml}
+  name=${name##*/}
+  [[ $name =~ ^[a-z0-9][a-z0-9-]*$ && $name != "terminal-effects" && $name != "theme" ]] && echo "$name"
+done | sort -u

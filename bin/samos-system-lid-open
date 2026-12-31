@@ -1,0 +1,23 @@
+#!/bin/bash
+
+# samos:summary=Reconcile displays and wake the screen when the laptop lid opens
+# samos:group=system
+# samos:hidden=true
+
+# On non-ACPI laptops, samos-hw-laptop-closed queries logind, which reads the
+# switch independently of Hyprland and can briefly lag behind switch:off.
+# Re-check once before treating the lid as closed.
+lid_closed() {
+  samos-hw-laptop-closed && sleep 0.1 && samos-hw-laptop-closed
+}
+
+# Hyprland can replay a switch binding while the lid is still closed, and a
+# closed lid must never light the panel. When open and locked, wake through the
+# lock service (which runs samos-system-wake, resumes fingerprint auth, and
+# re-arms the blank timer); fall back to samos-system-wake when unlocked or
+# if the shell cannot answer. Both wake paths reconcile clamshell state.
+if lid_closed; then
+  samos-hyprland-monitor-clamshell
+elif ! wake_reply=$(samos-shell lock wake 2>/dev/null) || [[ $wake_reply != "ok" ]]; then
+  samos-system-wake >/dev/null 2>&1 || true
+fi

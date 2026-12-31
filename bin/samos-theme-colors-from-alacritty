@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Generate a theme's colors.toml from its alacritty.toml palette
+# samos:args=<theme-dir>
+# samos:hidden=true
+
+exec samos-theme-core colors-from-alacritty "$@"

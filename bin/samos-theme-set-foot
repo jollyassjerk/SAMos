@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Apply current Samos theme colors and background alpha to running Foot terminals
+# samos:hidden=true
+
+exec samos-theme-core set-foot "$@"

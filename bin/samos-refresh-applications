@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# samos:summary=Ensure default application launchers are installed.
+
+# The region's list names the launchers it installs (docs/regions.md).
+mkdir -p ~/.local/share/applications
+launchers=()
+while read -r name; do
+  launchers+=("$SAMOS_PATH/applications/$name.desktop")
+done < <(sed -e 's/[[:space:]]*#.*//' -e '/^[[:space:]]*$/d' "$SAMOS_PATH/default/regions/$(samos-region)/applications")
+
+if samos-cmd-present alacritty; then
+  launchers+=("$SAMOS_PATH/default/alacritty/Alacritty.desktop")
+fi
+
+if (( ${#launchers[@]} > 0 )); then
+  cp -t ~/.local/share/applications -- "${launchers[@]}"
+fi
+
+update-desktop-database ~/.local/share/applications

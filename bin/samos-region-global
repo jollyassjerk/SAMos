@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Detect whether this machine was installed for no region in particular (docs/regions.md).
+# samos:hidden=true
+
+[[ $(samos-region) == "global" ]]

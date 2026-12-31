@@ -1,0 +1,5 @@
+#!/bin/bash
+
+# samos:summary=Detect ASUS ExpertBook B9406 series laptops on Intel Panther Lake.
+
+samos-hw-match "B9406" && samos-hw-intel-ptl

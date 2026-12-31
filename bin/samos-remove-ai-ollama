@@ -1,0 +1,19 @@
+#!/bin/bash
+
+# samos:summary=Remove Ollama along with every model it pulled.
+# samos:requires-sudo=true
+
+set -e
+
+echo "Removing Ollama..."
+
+# The service is what holds the models open, so it goes before the package.
+# Whichever acceleration variant is installed provides the same command.
+"${SAMOS_SUDO:-sudo}" bash -ec "systemctl disable --now ollama.service 2>/dev/null || true
+samos-pkg-drop ollama ollama-cuda ollama-rocm ollama-vulkan
+rm -rf /var/lib/ollama"
+
+rm -rf "$HOME/.ollama"
+
+echo ""
+echo "Ollama and its models have been removed."

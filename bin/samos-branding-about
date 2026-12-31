@@ -1,0 +1,28 @@
+#!/bin/bash
+
+# samos:summary=Edit, set, or reset About branding
+# samos:group=branding
+# samos:name=about
+# samos:args=<image|text|reset>
+# samos:examples=samos branding about image | samos branding about text | samos branding about reset
+
+set -euo pipefail
+
+case "${1:-}" in
+image)
+  image=$(samos-file-select --title "$(samos-i18n branding.pickAboutImage)" --extensions "png svg")
+  if samos-media-ascii "$image" ~/.config/samos/branding/about.txt --width 54 --height 26; then
+    samos-launch-about >/dev/null 2>&1
+  fi
+  ;;
+text)
+  samos-launch-editor ~/.config/samos/branding/about.txt >/dev/null 2>&1 && samos-launch-about >/dev/null 2>&1
+  ;;
+reset)
+  cp "$SAMOS_PATH/icon.txt" ~/.config/samos/branding/about.txt && samos-launch-about >/dev/null 2>&1
+  ;;
+*)
+  echo "Usage: samos-branding-about <image|text|reset>" >&2
+  exit 1
+  ;;
+esac

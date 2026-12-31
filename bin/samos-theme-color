@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Resolve semantic colors from an Samos theme colors.toml
+# samos:args=[--file <colors.toml>] (--all | --raw | <key> [fallback])
+# samos:hidden=true
+
+exec samos-theme-core color "$@"

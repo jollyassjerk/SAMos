@@ -1,0 +1,21 @@
+#!/bin/bash
+
+# samos:summary=Remove Samos Dictation and its models
+# samos:requires-sudo=true
+
+set -e
+
+if samos-cmd-present dictate && [[ $(dictate status) != "idle" ]]; then
+  samos-i18n dictation.stopBeforeRemoving >&2
+  exit 1
+fi
+
+echo "Removing Samos Dictation..."
+samos-pkg-drop samos-dictation samos-dictation-models samos-dictation-npu
+
+backend_config="${XDG_CONFIG_HOME:-$HOME/.config}/samos/defaults/dictation"
+if [[ -f $backend_config && $(< "$backend_config") == "dictate" ]]; then
+  rm "$backend_config"
+fi
+
+samos-restart-hyprctl

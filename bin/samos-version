@@ -1,0 +1,34 @@
+#!/bin/bash
+
+# samos:summary=Print the installed Samos version
+
+case "$#:${1:-}" in
+  0:) ;;
+  1:-h | 1:--help) echo "Usage: samos-version"; exit 0 ;;
+  *) echo "Usage: samos-version" >&2; exit 2 ;;
+esac
+
+omarchy_path=${SAMOS_PATH:-/usr/share/samos}
+omarchy_path=${omarchy_path%/}
+
+if [[ $omarchy_path != "/usr/share/samos" ]]; then
+  hash=$(git -C "$omarchy_path" rev-parse --short HEAD 2>/dev/null || true)
+
+  if [[ -n $hash ]]; then
+    echo "dev ($hash)"
+  else
+    echo "dev"
+  fi
+
+  exit 0
+fi
+
+# The edge channel installs samos-dev instead of omarchy, so check both.
+for package in samos-dev samos; do
+  version=$(pacman -Q "$package" 2>/dev/null | awk '{ print $2 }')
+  [[ -n $version ]] && break
+done
+
+[[ -n $version ]] || exit 1
+
+echo "$version"

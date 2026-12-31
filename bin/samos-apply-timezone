@@ -1,0 +1,9 @@
+#!/bin/bash
+
+# samos:summary=Set the system time zone and refresh the Wi-Fi country
+# samos:args=<timezone>
+# samos:requires-sudo=true
+# samos:hidden=true
+
+(( $# == 1 )) || exit 1
+/usr/bin/timedatectl set-timezone -- "$1" && /usr/bin/samos-apply-wifi-country

@@ -1,0 +1,11 @@
+[Plymouth Theme]
+Name=Samos
+Description=Samos splash screen.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/samos
+ScriptFile=/usr/share/plymouth/themes/samos/samos.script
+ConsoleLogBackgroundColor=0x1a1b26
+MonospaceFont=Cantarell 11
+Font=Cantarell 11

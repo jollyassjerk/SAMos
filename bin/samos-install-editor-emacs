@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# samos:summary=Install Emacs with Samos theme and font integration via the samos-emacs package
+
+set -e
+
+echo "Installing Emacs..."
+samos-pkg-add-curated samos-emacs
+samos-install-emacs
+
+# emacsclient opens a frame on the running daemon, not a second Emacs
+setsid samos-launch-app -- gtk-launch emacsclient >/dev/null 2>&1 &

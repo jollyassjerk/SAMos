@@ -1,0 +1,8 @@
+#!/bin/bash
+
+# samos:summary=Apply the current theme keyboard color to supported keyboards
+# samos:hidden=true
+
+samos-theme-set-keyboard-asus-rog
+samos-theme-set-keyboard-f16
+samos-theme-set-keyboard-razer

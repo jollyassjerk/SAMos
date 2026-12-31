@@ -1,0 +1,26 @@
+#!/bin/bash
+
+# samos:summary=Toggle suspend availability in the system menu
+
+if (( $# == 1 )) && [[ $1 == "-h" || $1 == "--help" ]]; then
+  echo "Usage: samos-toggle-suspend"
+  exit 0
+fi
+
+if (( $# > 0 )); then
+  echo "Usage: samos-toggle-suspend" >&2
+  exit 1
+fi
+
+if samos-sleep-disabled; then
+  samos-notification-send -u low -g 󰒲 "$(samos-i18n suspend.turnedOffOnMachine)"
+  exit 0
+fi
+
+samos-toggle suspend-off
+
+if samos-toggle-enabled suspend-off; then
+  samos-notification-send -u low -g 󰒲 "$(samos-i18n suspend.removedFromMenu)"
+else
+  samos-notification-send -u low -g 󰒲 "$(samos-i18n suspend.availableInMenu)"
+fi

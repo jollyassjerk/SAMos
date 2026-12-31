@@ -1,0 +1,9 @@
+#!/bin/bash
+
+# samos:summary=Clear the internal-monitor-disable toggle if no external display is connected.
+
+TOGGLE="$HOME/.local/state/samos/toggles/hypr/internal-monitor-disable.lua"
+
+if [[ -f $TOGGLE ]] && ! samos-hw-external-monitors; then
+  rm -f "$TOGGLE"
+fi

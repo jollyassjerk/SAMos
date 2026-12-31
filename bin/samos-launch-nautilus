@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Launch Files (the old name, kept for personal bindings)
+# samos:hidden=true
+
+exec samos-launch-files "$@"

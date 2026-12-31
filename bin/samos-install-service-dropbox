@@ -1,0 +1,15 @@
+#!/bin/bash
+
+# samos:summary=Install and start the Dropbox service. Must then be authenticated via the web.
+
+set -e
+
+echo "Installing all dependencies..."
+samos-pkg-add-curated dropbox dropbox-cli libappindicator python-gpgme
+
+echo "Adding Dropbox to the bar..."
+samos-plugin-enable omarchy.dropbox
+
+echo "Starting Dropbox..."
+samos-launch-app -- dropbox-cli start &>/dev/null &
+samos-install-note "See Dropbox icon behind  hover tray in top right and right-click for setup."

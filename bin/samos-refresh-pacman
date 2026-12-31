@@ -1,0 +1,87 @@
+#!/bin/bash
+
+# samos:summary=Overwrite the package configuration for /etc/pacman with the Samos default of using its dedicated mirrors and repositories, then update all packages.
+# samos:requires-sudo=true
+
+set -e
+
+if (( $# > 1 )); then
+  echo "Usage: samos refresh pacman [stable|rc|edge]" >&2
+  exit 2
+fi
+
+channel="${1:-}"
+if [[ -n $channel && $channel != "stable" && $channel != "rc" && $channel != "edge" ]]; then
+  echo "Invalid channel: $channel" >&2
+  exit 2
+fi
+
+source "$SAMOS_PATH/install/helpers/pacman.sh"
+if ! platform=$(samos-hw-platform); then
+  echo "Cannot tell this machine's platform. No repository configuration changed." >&2
+  exit 1
+fi
+templates=$(omarchy_pacman_templates "$platform") || exit 1
+if [[ -z $channel ]]; then
+  channel=$(samos-channel-current) || exit 1
+  case "$channel" in
+    stable | rc | edge) ;;
+    # A linked checkout uses the edge packages, just like channel-set dev.
+    dev) channel=edge ;;
+    unknown) channel=$(omarchy_pacman_default_channel "$platform") || exit 1 ;;
+    *)
+      echo "Cannot tell this machine's channel. No repository configuration changed." >&2
+      exit 1
+      ;;
+  esac
+fi
+if [[ ! -f $templates/pacman-$channel.conf || ! -f $templates/mirrorlist-$channel ]]; then
+  echo "Samos has no $channel channel for $platform. No repository configuration changed." >&2
+  exit 1
+fi
+
+# Render the channel templates plus this machine's regional additions as the
+# caller, so root only copies finished files. The scratch directory goes on
+# every exit, including a failed render, a refused sudo prompt, or a signal.
+rendered=$(mktemp -d)
+trap 'rm -rf "$rendered"' EXIT
+"$SAMOS_PATH/bin/samos-apply-pacman" --render "$channel" "$rendered"
+
+echo "Setting channel to $channel..."
+sudo cp -f /etc/pacman.conf /etc/pacman.conf.bak
+sudo cp -f /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist.bak
+sudo cp -f "$rendered/pacman.conf" /etc/pacman.conf
+sudo cp -f "$rendered/mirrorlist" /etc/pacman.d/mirrorlist
+rm -rf "$rendered"
+
+# Allow user customization of /etc/pacman.conf before the upgrade runs, so
+# custom repositories and IgnorePkg entries shape the downgrade-capable
+# transaction below.
+samos-hook pre-refresh-pacman
+
+options=()
+targets=()
+if [[ $channel == "stable" || $channel == "rc" ]]; then
+  # Ignore stale -dev builds in the destination repo. Replace installed ones in this
+  # transaction so their dependencies can't block the downgrade (#19955).
+  options=(--ignore samos-dev,samos-settings-dev)
+  for pkg in samos samos-settings; do
+    if pacman -Q "$pkg-dev" &>/dev/null; then
+      targets+=("$pkg")
+    fi
+  done
+
+  # Accept conflict removals only when swapping out a -dev package.
+  if (( ${#targets[@]} )); then
+    options+=(--ask 4)
+  fi
+fi
+
+# Arch split .NET 10 out of dotnet-runtime when 11 took the name, and pacman won't pull it in for Pinta by itself.
+if pacman -Q pinta &>/dev/null; then
+  options+=(--needed)
+  targets+=(dotnet-runtime-10.0)
+fi
+
+# Reset all package DBs and then update
+samos-update-pacman -Syyuu --noconfirm "${options[@]}" "${targets[@]}"

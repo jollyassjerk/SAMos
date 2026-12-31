@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Show Tiny's background in the current theme's colors
+# samos:hidden=true
+
+exec samos-theme-core set-tiny "$@"

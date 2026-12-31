@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# samos:summary=Wake displays and restore brightness after idle
+# samos:group=system
+# samos:name=wake
+# samos:examples=samos system wake
+
+samos-brightness-display on
+samos-brightness-keyboard restore
+samos-hyprland-monitor-clamshell >/dev/null 2>&1 || true

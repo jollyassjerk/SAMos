@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Draw the current icon set in the current theme's colors
+# samos:hidden=true
+
+exec samos-theme-core set-icons "$@"

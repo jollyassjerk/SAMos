@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Redraw RetroArch's Sunset Grid menu from the current theme
+# samos:hidden=true
+
+exec samos-theme-core set-retroarch "$@"

@@ -1,0 +1,16 @@
+#!/bin/bash
+
+# samos:summary=Dismiss a notification by summary substring. Used by the first-run notifications to dismiss them after clicking for action.
+# samos:args=<summary>
+
+if (($# == 0)); then
+  echo "Usage: samos-notification-dismiss <summary>"
+  exit 1
+fi
+
+if [[ $1 == "-h" || $1 == "--help" ]]; then
+  echo "Usage: samos-notification-dismiss <summary>"
+  exit 0
+fi
+
+samos-shell -q notifications dismiss "$1"

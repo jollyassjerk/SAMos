@@ -1,0 +1,11 @@
+#!/bin/bash
+
+# samos:summary=Reset shell.json to Samos defaults
+# samos:examples=samos refresh shell
+
+set -euo pipefail
+
+samos-refresh-config samos/shell.json
+samos-bar defaults
+
+samos-restart-shell

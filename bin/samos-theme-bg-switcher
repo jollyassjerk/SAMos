@@ -1,0 +1,36 @@
+#!/bin/bash
+
+# samos:summary=Open the Samos background switcher
+# samos:group=theme
+# samos:name=bg-switcher
+# samos:aliases=samos background
+
+print_rows=false
+if [[ ${1:-} == "--print-rows" ]]; then
+  print_rows=true
+  shift
+fi
+
+theme_name=$(cat "$HOME/.local/state/samos/current/theme.name" 2>/dev/null)
+current_background=$(readlink -f "$HOME/.local/state/samos/current/background" 2>/dev/null)
+
+if [[ $print_rows == "true" ]]; then
+  exec samos-menu-images \
+    --lazy-thumbnails \
+    --print-rows \
+    --selected "$current_background" \
+    "$HOME/.local/state/samos/current/theme/backgrounds" \
+    "$HOME/.config/samos/backgrounds/$theme_name"
+else
+  samos-menu-images \
+    --selected "$current_background" \
+    "$HOME/.local/state/samos/current/theme/backgrounds" \
+    "$HOME/.config/samos/backgrounds/$theme_name"
+  status=$?
+
+  if (( status == 3 )); then
+    samos-notification-send -u low "$(samos-i18n theme.noBackground)"
+  fi
+
+  exit "$status"
+fi

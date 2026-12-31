@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# samos:summary=Install Zed Editor and configure it with the current Samos theme
+
+set -e
+
+echo "Installing Zed Editor..."
+samos-pkg-add-curated zed omazed
+
+# Apply Samos theme to Zed
+omazed setup
+
+setsid samos-launch-app -- gtk-launch dev.zed.Zed >/dev/null 2>&1 &

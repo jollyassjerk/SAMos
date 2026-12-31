@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Overwrite the user config for hyprsunset with the Samos default and restart the service.
+
+samos-refresh-config hypr/hyprsunset.conf
+samos-restart-hyprsunset

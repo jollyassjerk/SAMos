@@ -1,0 +1,24 @@
+#!/bin/bash
+
+# samos:summary=Disable a shell plugin
+# samos:group=plugin
+# samos:args=<id>
+
+set -euo pipefail
+
+fail() {
+  echo "samos-plugin-disable: $*" >&2
+  exit 1
+}
+
+if [[ ${1:-} == "-h" || ${1:-} == "--help" ]]; then
+  echo "Usage: samos plugin disable <id>"
+  exit 0
+fi
+
+id="${1:-}"
+[[ -n $id ]] || fail "plugin id is required"
+
+result=$(samos-shell shell setPluginEnabled "$id" false)
+[[ $result == "ok" ]] ||
+  fail "plugin '$id' is not known; run: samos-shell shell rescanPlugins"

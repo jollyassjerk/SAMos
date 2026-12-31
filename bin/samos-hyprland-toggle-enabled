@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Check if a Hyprland toggle is currently enabled.
+# samos:args=<flag-name>
+
+[[ -f "$HOME/.local/state/samos/toggles/hypr/$1.lua" ]]

@@ -1,0 +1,31 @@
+#!/bin/bash
+
+# samos:summary=Show or set the glyph forms for Chinese, Japanese, and Korean text
+# samos:args=[jp|kr|sc|tc|hk|default]
+# samos:examples=samos font cjk | samos font cjk jp | samos font cjk default
+
+set -euo pipefail
+
+# Also seeded by the first CJK input method or language chosen. Tagged text and
+# a CJK session language keep their own forms regardless.
+preference=${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d/50-samos-input-method.conf
+
+case "${1:-}" in
+"")
+  variant=""
+  if [[ -f $preference ]]; then
+    variant=$(sed -n 's|.*<family>Noto Sans CJK \([A-Z]*\)</family>.*|\1|p' "$preference" | head -n 1)
+  fi
+  variant=${variant,,}
+  echo "${variant:-default}"
+  ;;
+jp | kr | sc | tc | hk | default)
+  /usr/bin/python3 "$SAMOS_PATH/default/input-methods/configure.py" font "$1"
+  samos-restart-shell
+  samos-notification-send -g  "$(samos-i18n font.cjkChanged)" "$(samos-i18n font.restartAppsToSeeChange)"
+  ;;
+*)
+  echo "Usage: samos-font-cjk [jp|kr|sc|tc|hk|default]" >&2
+  exit 1
+  ;;
+esac

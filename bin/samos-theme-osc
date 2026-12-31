@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Print OSC sequences for an Samos color theme
+# samos:hidden=true
+
+exec samos-theme-core osc "$@"

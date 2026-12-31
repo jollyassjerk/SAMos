@@ -1,0 +1,30 @@
+#!/bin/bash
+
+# samos:summary=Reinstall all default Samos packages from the stable channel, or on Apple Silicon the edge channel
+# samos:requires-sudo=true
+
+set -e
+
+# Reinstall all default Samos packages from the platform's default channel
+# (stable, or edge on Apple Silicon) and downgrade any packages that are too new.
+
+# Set the package repository to the platform's default channel
+source "$SAMOS_PATH/install/helpers/pacman.sh"
+platform=$(samos-hw-platform)
+channel=$(omarchy_pacman_default_channel "$platform")
+samos-refresh-pacman "$channel"
+
+# Downgrade any packages to that channel's setup
+samos-update-pacman -Suu --noconfirm
+
+# Ensure this platform's default packages are installed
+default_packages=$(samos-pkg-defaults)
+# pipewire-jack conflicts with jack and jack2, and --ask 4 below would remove
+# them for it, so a machine that kept either keeps it.
+if samos-pkg-present jack2 || samos-pkg-present jack; then
+  default_packages=$(grep -vx pipewire-jack <<<"$default_packages")
+fi
+mapfile -t packages <<<"$default_packages"
+# --ask 4 accepts removing a stock package a default replaces, such as
+# power-profiles-daemon for samos-power-profiles-daemon.
+samos-update-pacman -Syu --noconfirm --ask 4 --needed "${packages[@]}"

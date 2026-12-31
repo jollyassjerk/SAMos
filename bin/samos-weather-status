@@ -1,0 +1,32 @@
+#!/bin/bash
+
+# samos:summary=Returns a formatted weather status string with temperature and wind speed.
+
+if (( $# == 1 )) && [[ $1 == "-h" || $1 == "--help" ]]; then
+  echo "Usage: samos-weather-status"
+  exit 0
+elif (( $# > 0 )); then
+  echo "Usage: samos-weather-status" >&2
+  exit 1
+fi
+
+place=$(samos-weather-location 2>/dev/null)
+
+if [[ -z $place ]]; then
+  samos-i18n weather.unavailable
+  exit 1
+fi
+
+query=$(jq -rn --arg place "$place" '$place | @uri')
+weather=$(curl -fsS --max-time 4 "https://wttr.in/${query}?format=%t|%w" 2>/dev/null | tr -d '\n')
+
+if [[ -z $weather ]]; then
+  samos-i18n weather.unavailable
+  exit 1
+fi
+
+IFS='|' read -r temperature wind <<< "$weather"
+place=${place^}
+temperature=${temperature#+}
+
+samos-i18n weather.status "$place" "$temperature" "$wind"

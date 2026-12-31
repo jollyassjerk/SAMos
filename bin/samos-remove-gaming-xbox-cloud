@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Remove the Xbox Cloud Gaming web app.
+
+set -e
+
+samos-webapp-remove "Xbox Cloud Gaming"

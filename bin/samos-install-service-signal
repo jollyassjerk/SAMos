@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# samos:summary=Install Signal and launch it.
+
+set -e
+
+echo "Installing Signal..."
+samos-pkg-add-curated signal-desktop
+
+echo "Opening Signal..."
+setsid samos-launch-app -- /usr/bin/signal-desktop >/dev/null 2>&1 &
+
+echo ""
+echo "Signal has been installed."

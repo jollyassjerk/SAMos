@@ -1,0 +1,8 @@
+#!/bin/bash
+
+# samos:summary=Transcode an image into ASCII/Unicode art (compatibility wrapper for samos-media-ascii)
+# samos:args=<input-image.svg|png> <output-path> [--width <columns>] [--height <rows>] [--mode <braille|block>] [--threshold <percent>] [--invert]
+# samos:examples=samos media ascii ~/logo.svg /tmp/logo.txt | samos media ascii ~/logo.png ~/.config/samos/branding/screensaver.txt --width 80
+# samos:hidden=true
+
+exec "$(dirname -- "${BASH_SOURCE[0]}")/samos-media-ascii" "$@"

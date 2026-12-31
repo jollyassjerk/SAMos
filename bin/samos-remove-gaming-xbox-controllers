@@ -1,0 +1,28 @@
+#!/bin/bash
+
+# samos:summary=Remove the xpadneo Xbox controller driver and its module config.
+# samos:group=remove
+# samos:name=gaming xbox-controllers
+# samos:requires-sudo=true
+
+set -e
+
+echo "Removing Xbox controller Bluetooth support..."
+# Only the Xbox installer's own blacklist: hid-tmff2 suggests the same file for Thrustmaster wheels.
+installer_ran=false
+[[ -e /etc/modules-load.d/xpadneo.conf ]] || samos-pkg-present xpadneo-dkms && installer_ran=true
+
+cleanup="rm -f /etc/modules-load.d/xpadneo.conf"
+if $installer_ran; then
+  # Only root may be able to read it, as the installer wrote it with sudo.
+  legacy_blacklist=/etc/modprobe.d/blacklist-xpad.conf
+  cleanup+="
+if [[ \$(cat $legacy_blacklist 2>/dev/null) == 'blacklist xpad' ]]; then rm -f $legacy_blacklist; fi"
+fi
+
+"${SAMOS_SUDO:-sudo}" bash -ec "samos-pkg-drop xpadneo linux-samos-xpadneo linux-samos-eevdf-xpadneo linux-samos-muqss-xpadneo xpadneo-dkms
+$cleanup"
+
+echo ""
+echo "Xbox controller Bluetooth support removed."
+echo "Note: $(samos-i18n remove.rebootXbox)"

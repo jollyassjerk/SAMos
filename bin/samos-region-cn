@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Detect whether this machine was installed for mainland China (docs/regions.md).
+# samos:hidden=true
+
+[[ $(samos-region) == "cn" ]]

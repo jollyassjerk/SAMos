@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# samos:summary=Launch a floating terminal with the Samos presentation wrapper
+# samos:args=<command>
+
+cmd="$*"
+# Cancellation (130) closes the window without a Done/Failed prompt.
+presentation_script="samos-show-logo; $cmd; code=\$?; if (( code != 130 )); then samos-show-done \$code; fi"
+
+exec setsid samos-launch-app -p OOMPolicy=continue -- xdg-terminal-exec --app-id=org.omarchy.terminal --title=Samos -e bash -c "$presentation_script"

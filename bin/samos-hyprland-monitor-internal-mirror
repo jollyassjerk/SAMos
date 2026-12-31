@@ -1,0 +1,79 @@
+#!/bin/bash
+
+# samos:summary=Enable, disable, toggle, or recover mirroring the internal display to every external monitor
+# samos:args=<on|off|toggle|recover>
+
+TOGGLE="internal-monitor-mirror"
+TOGGLE_FLAG="$HOME/.local/state/samos/toggles/hypr/$TOGGLE.lua"
+DISABLE_TOGGLE="internal-monitor-disable"
+
+on() {
+  local INTERNAL
+  local -a EXTERNALS
+  INTERNAL=$(samos-hyprland-monitor-laptop)
+  mapfile -t EXTERNALS < <(hyprctl monitors -j | jq -r '.[] | select(.name | test("^(eDP|LVDS|DSI)-") | not).name')
+
+  if (( ${#EXTERNALS[@]} == 0 )); then
+    samos-notification-send -g 󰍹 "$(samos-i18n monitor.noExternalForMirror)"
+    exit 1
+  fi
+
+  if [[ -z $INTERNAL ]]; then
+    samos-notification-send -g 󰍹 "$(samos-i18n monitor.noLaptopToMirror)"
+    exit 1
+  fi
+
+  # The names are written into generated Lua below, so only plain connector
+  # names may pass; a user-created headless output can carry any name.
+  for output in "$INTERNAL" "${EXTERNALS[@]}"; do
+    if [[ ! $output =~ ^[A-Za-z0-9._-]+$ ]]; then
+      samos-notification-send -g 󰍹 "$(samos-i18n monitor.unsafeName)"
+      exit 1
+    fi
+  done
+
+  samos-hyprland-toggle $DISABLE_TOGGLE off
+
+  if samos-hyprland-toggle-disabled $TOGGLE; then
+    for external in "${EXTERNALS[@]}"; do
+      printf 'hl.monitor({ output = "%s", mode = "preferred", position = "auto", scale = 1, mirror = "%s" })\n' "$external" "$INTERNAL"
+    done >"$TOGGLE_FLAG"
+    samos-restart-hyprctl
+  fi
+}
+
+off() {
+  if samos-hyprland-toggle-enabled $TOGGLE; then
+    samos-hyprland-toggle $TOGGLE off
+  fi
+}
+
+toggle() {
+  if samos-hyprland-toggle-enabled $TOGGLE; then
+    off
+  else
+    on
+  fi
+}
+
+recover() {
+  local state=0
+  samos-hyprland-monitor-external-active || state=$?
+
+  # An unanswered query (2) can happen during a modeset. Only a confirmed
+  # absence (1) should clear the saved mirror rule.
+  if (( state == 1 )); then
+    off
+  fi
+}
+
+case "$1" in
+  on) on ;;
+  off) off ;;
+  toggle) toggle ;;
+  recover) recover ;;
+  *)
+    echo "Usage: $(basename "$0") {on|off|toggle|recover}" >&2
+    exit 1
+    ;;
+esac

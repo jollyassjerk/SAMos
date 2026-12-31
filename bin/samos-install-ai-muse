@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# samos:summary=Install Muse as a web app and launch it
+
+set -e
+
+echo "Installing Muse..."
+samos-webapp-install "Muse" "https://muse.ai" ""
+
+setsid samos-launch-webapp "https://muse.ai" >/dev/null 2>&1 &

@@ -1,0 +1,5 @@
+#!/bin/bash
+
+# samos:summary=Launch Files in the active terminal's current directory
+
+exec setsid samos-launch-app -- folio "$(samos-cmd-terminal-cwd)"

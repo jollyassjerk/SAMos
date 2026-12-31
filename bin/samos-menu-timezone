@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# samos:summary=Select and set the system timezone
+# samos:group=menu
+# samos:name=timezone
+
+set -e
+
+timezone=$(timedatectl list-timezones | samos-menu-select "$(samos-i18n timezone.setTitle)" -- --width 520 --maxheight 520) || exit 1
+sudo /usr/bin/samos-apply-timezone "$timezone"
+samos-shell -q omarchy.clock refresh
+samos-notification-send -u low "$(samos-i18n timezone.changed "$timezone")"

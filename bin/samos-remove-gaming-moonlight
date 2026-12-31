@@ -1,0 +1,16 @@
+#!/bin/bash
+
+# samos:summary=Remove the Moonlight game streaming client along with its paired hosts and settings.
+# samos:requires-sudo=true
+
+set -e
+
+echo "Removing Moonlight..."
+samos-pkg-drop moonlight-qt
+
+rm -rf \
+  "$HOME/.config/Moonlight Game Streaming Project" \
+  "$HOME/.cache/Moonlight Game Streaming Project"
+
+echo ""
+echo "Moonlight and its settings have been removed."

@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Returns true if hyprsunset is running.
+# samos:hidden=true
+
+pgrep -u "$USER" -x hyprsunset >/dev/null

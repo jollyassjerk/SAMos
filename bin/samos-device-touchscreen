@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# samos:summary=Enable, disable, or toggle the touch functionality of the screen
+# samos:args=[on|off|toggle]
+
+exec samos-toggle-input-device touchscreen "${1:-toggle}"

@@ -1,0 +1,7 @@
+#!/bin/bash
+
+# samos:summary=Ask terminals and GTK apps for blur behind them while windows are glassy
+# samos:args=[theme-dir]
+# samos:hidden=true
+
+exec samos-theme-core set-glass "$@"

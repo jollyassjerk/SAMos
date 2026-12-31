@@ -1,0 +1,23 @@
+#!/bin/bash
+
+# samos:summary=Succeed when a built-in theme is offered on this computer
+# samos:args=<theme-name>
+# samos:hidden=true
+
+# A theme made for one machine ships a `hardware` file listing the device-tree
+# compatible strings of the machines it is for, one per line. A theme without
+# the file is offered everywhere.
+
+theme="${1:-}"
+
+if [[ -z $theme ]]; then
+  echo "Usage: samos-theme-available <theme-name>" >&2
+  exit 1
+fi
+
+hardware="$SAMOS_PATH/themes/$theme/hardware"
+
+if [[ -f $hardware ]]; then
+  mapfile -t compatibles <"$hardware"
+  samos-hw-match-device-tree "${compatibles[@]}"
+fi

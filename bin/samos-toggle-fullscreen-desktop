@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# samos:summary=Toggle a full screen desktop: hide the top bar and remove the window gaps together
+# samos:args=[toggle|on|off]
+# samos:examples=samos toggle fullscreen desktop | samos toggle fullscreen desktop off | samos toggle fullscreen desktop on
+
+ACTION="${1:-toggle}"
+
+case $ACTION in
+  toggle|"")
+    # Only leave full screen when both halves are already in it, so a lone bar
+    # or a lone gap toggle is pulled into line rather than flipped away.
+    if samos-toggle-enabled bar-off && samos-hyprland-toggle-enabled window-no-gaps; then
+      ACTION="off"
+    else
+      ACTION="on"
+    fi
+    ;;
+  on|off) ;;
+  *)
+    echo "Usage: samos-toggle-fullscreen-desktop [toggle|on|off]" >&2
+    exit 1
+    ;;
+esac
+
+samos-toggle-bar "$ACTION"
+samos-hyprland-toggle window-no-gaps "$ACTION"

@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# samos-wifi-setup — Get Wi-Fi working on a MacBook Air (Broadcom BCM4377)
+#
+# Apple's Broadcom firmware is proprietary and cannot be redistributed, so
+# it is not on the SAMos live ISO. This script helps you extract it from
+# your macOS installation and get wlan0 up.
+#
+# Usage: sudo samos-wifi-setup
+#
+set -euo pipefail
+
+if [[ $EUID -ne 0 ]]; then
+    echo "Run as root: sudo samos-wifi-setup" >&2
+    exit 1
+fi
+
+echo "============================================================"
+echo "  SAMos Wi-Fi Setup — MacBook Air Broadcom BCM4377"
+echo "============================================================"
+echo ""
+
+# Detect if this is a MacBook Air / Apple hardware
+IS_MAC=0
+if [[ -r /sys/class/dmi/id/sys_vendor ]] && grep -qi 'Apple' /sys/class/dmi/id/sys_vendor 2>/dev/null; then
+    IS_MAC=1
+    echo "[+] Apple hardware detected"
+fi
+
+# Check if brcmfmac module is available
+if ! lsmod 2>/dev/null | grep -q brcmfmac && ! modinfo brcmfmac >/dev/null 2>&1; then
+    echo "[!] brcmfmac kernel module not found in this kernel."
+    echo "    Make sure linux-firmware is installed."
+    exit 1
+fi
+
+# Look for firmware blobs on mounted drives
+FIRMWARE_DIR="/lib/firmware/brcm"
+mkdir -p "$FIRMWARE_DIR"
+
+echo "Scanning for Broadcom firmware blobs on attached drives..."
+FOUND=0
+
+# Common filenames for the BCM4377 firmware
+FW_NAMES=(
+    brcmfmac4377-pcie.bin
+    brcmfmac4377-pcie.apple,tahiti.bin
+    brcmfmac4377.bin
+)
+
+while IFS= read -r -d '' dev; do
+    part="$(basename "$dev")"
+    mp="$(findmnt -rn -o TARGET --source "$dev" 2>/dev/null || true)"
+    if [[ -z "$mp" ]]; then
+        # Try to mount it read-only to look for firmware
+        mp="/tmp/samos-fw-scan-$part"
+        mkdir -p "$mp"
+        if mount -r "$dev" "$mp" 2>/dev/null; then
+            MOUNTED_TMP=1
+        else
+            rmdir "$mp" 2>/dev/null || true
+            continue
+        fi
+    fi
+
+    for fw in "${FW_NAMES[@]}"; do
+        if [[ -f "$mp/$fw" ]]; then
+            echo "[+] Found $fw at $mp/$fw"
+            cp "$mp/$fw" "$FIRMWARE_DIR/$fw"
+            echo "[+] Copied to /lib/firmware/brcm/$fw"
+            FOUND=$((FOUND + 1))
+        fi
+        # Also search recursively in case it's in a subfolder
+        while IFS= read -r -d '' found_fw; do
+            rel="${found_fw#$mp/}"
+            echo "[+] Found $rel at $found_fw"
+            cp "$found_fw" "$FIRMWARE_DIR/$rel"
+            FOUND=$((FOUND + 1))
+        done < <(find "$mp" -name 'brcmfmac4377*' -type f -print0 2>/dev/null)
+    done
+
+    if [[ ${MOUNTED_TMP:-0} -eq 1 ]]; then
+        umount "$mp" 2>/dev/null || true
+        rmdir "$mp" 2>/dev/null || true
+    fi
+    MOUNTED_TMP=0
+done < <(lsblk -lnpo NAME | grep -E '^(sd|nvme|mmcblk)' | while read -r d; do echo -n "$d\0"; done)
+
+if [[ $FOUND -eq 0 ]]; then
+    echo ""
+    echo "No Broadcom firmware blob found on attached drives."
+    echo ""
+    echo "To get Wi-Fi on your MacBook Air, you need to extract the firmware"
+    echo "from your macOS installation:"
+    echo ""
+    echo "  1. Boot macOS"
+    echo "  2. Find the firmware blob:"
+    echo "     /System/Library/Extensions/IO80211Family.kext/"
+    echo "     Contents/PlugIns/AirPortBrcmNIC.kext/Contents/MacOS/"
+    echo "     Look for brcmfmac4377* files"
+    echo "  3. Copy it to a FAT32 USB stick"
+    echo "  4. Reboot this live USB, plug in the stick, and run this script again"
+    echo ""
+    echo "Alternative: Use a USB-C to Ethernet adapter instead — no firmware needed."
+    echo ""
+    exit 1
+fi
+
+# Load the driver
+echo ""
+echo "[+] Loading brcmfmac driver..."
+modprobe brcmfmac || true
+sleep 2
+
+# Check if wlan0 appeared
+if ip link show wlan0 >/dev/null 2>&1; then
+    echo "[+] wlan0 interface detected"
+    ip link set wlan0 up
+    echo "[+] wlan0 is up"
+    echo ""
+    echo "Connect to Wi-Fi with:"
+    echo "  nmcli device wifi list"
+    echo "  nmcli device wifi connect <SSID> password <PASSWORD>"
+    echo ""
+    echo "Then test: curl -I https://github.com"
+    echo "Then install: curl -fsSL https://raw.githubusercontent.com/jollyassjerk/SAMos/main/install-samos | sudo bash"
+else
+    echo "[!] wlan0 did not appear. Try:"
+    echo "  modprobe brcmfmac"
+    echo "  dmesg | grep -i brcm"
+    echo "  ip link show"
+    exit 1
+fi

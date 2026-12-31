@@ -1,0 +1,8 @@
+#!/bin/bash
+
+# samos:summary=Draw the selected cursor set in the current theme's colors
+# samos:hidden=true
+
+[[ -f $HOME/.local/state/samos/current/cursors.name ]] || exit 0
+
+samos-cursors refresh

@@ -1,0 +1,8 @@
+# Install Wi-Fi drivers for Broadcom chips found in some MacBooks, as well as other systems:
+# - BCM4360 (2013–2015 MacBooks)
+# - BCM4331 (2012, early 2013 MacBooks)
+
+if samos-hw-pci 14e4:43a0 14e4:4331; then
+  echo "BCM4360 / BCM4331 detected"
+  SAMOS_PKG_DEFER=1 samos-pkg-add broadcom-wl-dkms
+fi

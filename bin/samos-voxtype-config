@@ -1,0 +1,8 @@
+#!/bin/bash
+
+# samos:summary=Open Voxtype configuration
+
+set -e
+
+samos-launch-floating-terminal-with-presentation "voxtype configure"
+samos-restart-shell

@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# samos:summary=Overwrite all the user Hyprland Lua configs in ~/.config/hypr with the Samos defaults.
+
+samos-refresh-config hypr/.luarc.json
+samos-refresh-config hypr/autostart.lua
+samos-refresh-config hypr/bindings.lua
+samos-refresh-config hypr/input.lua
+samos-refresh-config hypr/looknfeel.lua
+samos-refresh-config hypr/hyprland.lua
+samos-refresh-config hypr/monitors.lua
+
+mkdir -p ~/.local/state/samos/toggles/hypr
+cp "$SAMOS_PATH/default/hypr/toggles/flags.lua" ~/.local/state/samos/toggles/hypr/
