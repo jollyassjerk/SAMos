@@ -41,7 +41,7 @@ sed -i 's|^iso_application=.*|iso_application="SAMos Live Installer"|' "$PROFILE
 find "$PROFILE/efiboot" "$PROFILE/syslinux" -type f -exec sed -i 's|Arch Linux|SAMos|g' {} +
 
 # --- SAMos branding: copy assets and configure limine bootloader --------------
-REPO_DIR="/home/sean/samos"
+REPO_DIR="${GITHUB_WORKSPACE:-$(pwd)}"
 
 # Configure profiledef.sh to use limine for UEFI and syslinux for BIOS
 # Replace the entire bootmodes array (multi-line) with limine + syslinux
