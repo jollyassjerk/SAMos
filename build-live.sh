@@ -40,6 +40,68 @@ sed -i 's|^iso_application=.*|iso_application="SAMos Live Installer"|' "$PROFILE
 
 find "$PROFILE/efiboot" "$PROFILE/syslinux" -type f -exec sed -i 's|Arch Linux|SAMos|g' {} +
 
+# --- SAMos branding: copy assets and configure limine bootloader --------------
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Install limine bootloader (replaces syslinux for UEFI)
+sed -i '/^syslinux$/d' "$PROFILE/packages.x86_64"
+echo "limine" >> "$PROFILE/packages.x86_64"
+
+# Copy boot splash and logo to airootfs for limine
+mkdir -p "$PROFILE/airootfs/boot"
+cp "$REPO_DIR/assets/boot-splash.bmp" "$PROFILE/airootfs/boot/boot-splash.bmp"
+cp "$REPO_DIR/assets/boot-splash.png" "$PROFILE/airootfs/boot/boot-splash.png"
+cp "$REPO_DIR/assets/samos-logo.png" "$PROFILE/airootfs/boot/samos-logo.png"
+
+# Create limine.conf with SAMos branding and version
+ISO_VERSION="1.8.2"
+cat > "$PROFILE/airootfs/boot/limine.conf" <<LIMINEOF
+timeout: 5
+default_entry: SAMos Live
+
+:SAMos Live
+    protocol: linux
+    kernel_path: /boot/vmlinuz-linux
+    cmdline: quiet loglevel=3 rd.systemd.show_status=auto rd.udev.log_level=3
+    module_path: /boot/initramfs-linux.img
+
+:SAMos Live (fallback)
+    protocol: linux
+    kernel_path: /boot/vmlinuz-linux
+    cmdline: quiet loglevel=3 rd.systemd.show_status=auto rd.udev.log_level=3
+    module_path: /boot/initramfs-linux-fallback.img
+
+:UEFI Shell v2
+    protocol: efi
+    path: /EFI/shellx64_v2.efi
+
+:UEFI Shell v1
+    protocol: efi
+    path: /EFI/shellx64_v1.efi
+
+:Reboot
+    protocol: reboot
+
+:Power Off
+    protocol: poweroff
+
+# SAMos branding
+MENU_TITLE SAMos Live Installer v$ISO_VERSION
+MENU_BACKGROUND /boot/boot-splash.bmp
+MENU_COLOR_TITLE 1;37;40 #ffffffff #00000000
+MENU_COLOR_NORMAL 1;37;40 #ffffffff #00000000
+MENU_COLOR_HIGHLIGHT 1;32;40 #ffffffff #00000000
+MENU_COLOR_BORDER 30;40 #ffffffff #00000000
+MENU_COLOR_TIMEOUT 1;33;40 #ffffffff #00000000
+MENU_COLOR_CMDLINE 1;37;40 #ffffffff #00000000
+LIMINEOF
+
+# Also update syslinux if present (for BIOS boot)
+if [[ -f "$PROFILE/syslinux/syslinux.cfg" ]]; then
+    sed -i 's|Arch Linux|SAMos|g' "$PROFILE/syslinux/syslinux.cfg"
+    sed -i "s|UI menu.c32|UI menu.c32\nMENU BACKGROUND /boot/boot-splash.png\nMENU TITLE SAMos Live Installer v$ISO_VERSION|" "$PROFILE/syslinux/syslinux.cfg"
+fi
+
 # --- Minimal package list: networking + installer tools only -----------------
 : > "$PROFILE/packages.x86_64"
 cat <<'PKGEOF' >> "$PROFILE/packages.x86_64"
