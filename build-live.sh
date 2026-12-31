@@ -49,7 +49,7 @@ iso_name="SAMos"
 iso_label="SAMOS_LIVE"
 iso_publisher="SAMos <https://bigsexysean.online>"
 iso_application="SAMos Live Installer"
-iso_version="1.8.8"
+iso_version="1.8.10"
 install_dir="arch"
 arch="x86_64"
 bootmodes=('bios.syslinux' 'uefi.systemd-boot')
@@ -72,7 +72,7 @@ cp "$REPO_DIR/assets/boot-splash.png" "$PROFILE/airootfs/boot/boot-splash.png"
 cp "$REPO_DIR/assets/samos-logo.png" "$PROFILE/airootfs/boot/samos-logo.png"
 
 # Create systemd-boot loader.conf with SAMos branding and version
-ISO_VERSION="1.8.9"
+ISO_VERSION="1.8.10"
 mkdir -p "$PROFILE/efiboot/loader/entries"
 cat > "$PROFILE/efiboot/loader/loader.conf" <<LOADEROF
 default  samos-live.conf
@@ -175,6 +175,7 @@ echo "audio:x:90:live" >> "$PROFILE/airootfs/etc/group"
 echo "storage:x:92:live" >> "$PROFILE/airootfs/etc/group"
 echo "network:x:93:live" >> "$PROFILE/airootfs/etc/group"
 echo "power:x:94:live" >> "$PROFILE/airootfs/etc/group"
+echo "tty:x:5:live" >> "$PROFILE/airootfs/etc/group"
 mkdir -p "$PROFILE/airootfs/etc/sudoers.d"
 echo "live ALL=(ALL:ALL) NOPASSWD: ALL" > "$PROFILE/airootfs/etc/sudoers.d/live"
 chmod 440 "$PROFILE/airootfs/etc/sudoers.d/live"
