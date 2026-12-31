@@ -43,7 +43,11 @@ find "$PROFILE/efiboot" "$PROFILE/syslinux" -type f -exec sed -i 's|Arch Linux|S
 # --- SAMos branding: copy assets and configure limine bootloader --------------
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Install limine bootloader (replaces syslinux for UEFI)
+# Configure profiledef.sh to use limine for UEFI and syslinux for BIOS
+sed -i 's/^bootmodes=.*/bootmodes=("uefi-x64.limine" "bios.syslinux")/' "$PROFILE/profiledef.sh"
+sed -i 's/^uefi_bootloader=.*/uefi_bootloader="limine"/' "$PROFILE/profiledef.sh"
+
+# Install limine bootloader
 sed -i '/^syslinux$/d' "$PROFILE/packages.x86_64"
 echo "limine" >> "$PROFILE/packages.x86_64"
 
@@ -54,7 +58,7 @@ cp "$REPO_DIR/assets/boot-splash.png" "$PROFILE/airootfs/boot/boot-splash.png"
 cp "$REPO_DIR/assets/samos-logo.png" "$PROFILE/airootfs/boot/samos-logo.png"
 
 # Create limine.conf with SAMos branding and version
-ISO_VERSION="1.8.2"
+ISO_VERSION="1.8.3"
 cat > "$PROFILE/airootfs/boot/limine.conf" <<LIMINEOF
 timeout: 5
 default_entry: SAMos Live
