@@ -25,11 +25,9 @@ jobs:
           pacman -Sy --noconfirm archiso git base-devel curl wget
           pacman -Sy --noconfirm linux linux-firmware networkmanager iwd \
             iw wpa_supplicant dhcpcd curl \
-            hyprland quickshell foot greetd hyprlock \
-            nvim plain folio omaview google-chrome \
-            noto-fonts ttf-jetbrains-mono-nerd-basic yay \
             grub efibootmgr dosfstools btrfs-progs cryptsetup \
-            bash lsblk openssh which less iproute2 iputils pciutils usbutils
+            bash lsblk openssh which less iproute2 iputils pciutils usbutils \
+            brcmfmac-firmware
 
       - name: Build live ISO
         run: |
