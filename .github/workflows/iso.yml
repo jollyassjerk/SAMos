@@ -26,8 +26,7 @@ jobs:
           pacman -Sy --noconfirm linux linux-firmware networkmanager iwd \
             iw wpa_supplicant dhcpcd curl \
             grub efibootmgr dosfstools btrfs-progs cryptsetup \
-            bash lsblk openssh which less iproute2 iputils pciutils usbutils \
-            brcmfmac-firmware
+            bash util-linux openssh which less iproute2 iputils pciutils usbutils
 
       - name: Build live ISO
         run: |
