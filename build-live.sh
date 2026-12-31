@@ -101,10 +101,24 @@ EOF
 
 echo "live:x:1000:1000:SAMos Live User:/home/live:/bin/bash" >> "$PROFILE/airootfs/etc/passwd"
 echo "live:x:1000:" >> "$PROFILE/airootfs/etc/group"
-echo "live:!:19000:0:99999:7:::" >> "$PROFILE/airootfs/etc/shadow"
+echo "live::19000:0:99999:7:::" >> "$PROFILE/airootfs/etc/shadow"
+echo "wheel:x:10:root,live" >> "$PROFILE/airootfs/etc/group"
+echo "video:x:91:live" >> "$PROFILE/airootfs/etc/group"
+echo "audio:x:90:live" >> "$PROFILE/airootfs/etc/group"
+echo "storage:x:92:live" >> "$PROFILE/airootfs/etc/group"
+echo "network:x:93:live" >> "$PROFILE/airootfs/etc/group"
+echo "power:x:94:live" >> "$PROFILE/airootfs/etc/group"
 mkdir -p "$PROFILE/airootfs/etc/sudoers.d"
 echo "live ALL=(ALL:ALL) NOPASSWD: ALL" > "$PROFILE/airootfs/etc/sudoers.d/live"
 chmod 440 "$PROFILE/airootfs/etc/sudoers.d/live"
+
+# Also configure serial console for Hyper-V / VMs
+mkdir -p "$PROFILE/airootfs/etc/systemd/system/serial-getty@ttyS0.service.d"
+cat > "$PROFILE/airootfs/etc/systemd/system/serial-getty@ttyS0.service.d/autologin.conf" <<'EOF'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty -o '-p -f -- \\u' --noclear --autologin live %I $TERM
+EOF
 
 # --- Live home: README + wifi setup script -----------------------------------
 LIVE_HOME="$PROFILE/airootfs/home/live"
