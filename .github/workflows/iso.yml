@@ -36,13 +36,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SAMos-live-iso
-          path: out/SAMos-live-x86_64.iso
+          path: out/SAMos-*.iso
           retention-days: 7
 
       - name: Create release (on tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: out/SAMos-live-x86_64.iso
+          files: out/SAMos-*.iso
           generate_release_notes: true
           fail_on_unmatched_files: false
