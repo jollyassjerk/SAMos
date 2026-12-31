@@ -60,7 +60,7 @@ dosfstools
 gptfdisk
 
 # Networking — Ethernet works out of the box; Wi-Fi needs firmware (see below)
-NetworkManager
+networkmanager
 iwd
 iw
 wpa_supplicant
@@ -70,10 +70,11 @@ networkmanager-openvpn
 
 # Firmware
 linux-firmware
+linux-firmware-broadcom
 
 # System tools
 bash
-lsblk
+util-linux
 cryptsetup
 curl
 wget
@@ -83,9 +84,6 @@ iproute2
 iputils
 pciutils
 usbutils
-
-# MacBook Air / T2 Wi-Fi setup
-brcmfmac-firmware
 PKGEOF
 
 # Apply SAMos files to the airootfs
