@@ -43,17 +43,16 @@ find "$PROFILE/efiboot" "$PROFILE/syslinux" -type f -exec sed -i 's|Arch Linux|S
 # --- SAMos branding: copy assets and configure limine bootloader --------------
 REPO_DIR="${GITHUB_WORKSPACE:-$(pwd)}"
 
-# Write a clean profiledef.sh with limine bootloader
+# Write a clean profiledef.sh with systemd-boot bootloader (limine not supported in this archiso)
 cat > "$PROFILE/profiledef.sh" <<'PROFILEEOF'
 iso_name="SAMos"
 iso_label="SAMOS_LIVE"
 iso_publisher="SAMos <https://bigsexysean.online>"
 iso_application="SAMos Live Installer"
-iso_version="1.8.7"
+iso_version="1.8.8"
 install_dir="arch"
 arch="x86_64"
-bootmodes=('bios.syslinux.mbr' 'bios.syslinux.eltorito' 'uefi-x64.limine.esp' 'uefi-x64.limine.eltorito')
-uefi_bootloader="limine"
+bootmodes=('bios.syslinux' 'uefi.systemd-boot')
 pacman_conf="pacman.conf"
 airootfs_image_type="squashfs"
 airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')
@@ -63,64 +62,53 @@ file_permissions=(
 )
 PROFILEEOF
 
-# Install limine bootloader
-sed -i '/^syslinux$/d' "$PROFILE/packages.x86_64"
-echo "limine" >> "$PROFILE/packages.x86_64"
+# Install systemd-boot (for UEFI) - already included via systemd
+# No need to add extra packages for systemd-boot
 
-# Copy boot splash and logo to airootfs for limine
+# Copy boot splash and logo to airootfs for systemd-boot
 mkdir -p "$PROFILE/airootfs/boot"
 cp "$REPO_DIR/assets/boot-splash.bmp" "$PROFILE/airootfs/boot/boot-splash.bmp"
 cp "$REPO_DIR/assets/boot-splash.png" "$PROFILE/airootfs/boot/boot-splash.png"
 cp "$REPO_DIR/assets/samos-logo.png" "$PROFILE/airootfs/boot/samos-logo.png"
 
-# Create limine.conf with SAMos branding and version
-ISO_VERSION="1.8.7"
-cat > "$PROFILE/airootfs/boot/limine.conf" <<LIMINEOF
-timeout: 5
-default_entry: SAMos Live
+# Create systemd-boot loader.conf with SAMos branding and version
+ISO_VERSION="1.8.8"
+mkdir -p "$PROFILE/efiboot/loader/entries"
+cat > "$PROFILE/efiboot/loader/loader.conf" <<LOADEROF
+default  samos-live.conf
+timeout  5
+console-mode max
+editor   no
+LOADEROF
 
-:SAMos Live
-    protocol: linux
-    kernel_path: /boot/vmlinuz-linux
-    cmdline: quiet loglevel=3 rd.systemd.show_status=auto rd.udev.log_level=3
-    module_path: /boot/initramfs-linux.img
+cat > "$PROFILE/efiboot/loader/entries/samos-live.conf" <<ENTRYOF
+title   SAMos Live Installer v$ISO_VERSION
+linux   /vmlinuz-linux
+initrd  /initramfs-linux.img
+options quiet loglevel=3 rd.systemd.show_status=auto rd.udev.log_level=3
+ENTRYOF
 
-:SAMos Live (fallback)
-    protocol: linux
-    kernel_path: /boot/vmlinuz-linux
-    cmdline: quiet loglevel=3 rd.systemd.show_status=auto rd.udev.log_level=3
-    module_path: /boot/initramfs-linux-fallback.img
+cat > "$PROFILE/efiboot/loader/entries/samos-live-fallback.conf" <<ENTRYOF
+title   SAMos Live Installer v$ISO_VERSION (fallback)
+linux   /vmlinuz-linux
+initrd  /initramfs-linux-fallback.img
+options quiet loglevel=3 rd.systemd.show_status=auto rd.udev.log_level=3
+ENTRYOF
 
-:UEFI Shell v2
-    protocol: efi
-    path: /EFI/shellx64_v2.efi
+# Create splash config for systemd-boot
+cat > "$PROFILE/efiboot/splash.png" <<'SPLASHEOF'
+# This will be replaced by the actual PNG
+SPLASHEOF
+cp "$REPO_DIR/assets/boot-splash.png" "$PROFILE/efiboot/splash.png"
 
-:UEFI Shell v1
-    protocol: efi
-    path: /EFI/shellx64_v1.efi
-
-:Reboot
-    protocol: reboot
-
-:Power Off
-    protocol: poweroff
-
-# SAMos branding
-MENU_TITLE SAMos Live Installer v$ISO_VERSION
-MENU_BACKGROUND /boot/boot-splash.bmp
-MENU_COLOR_TITLE 1;37;40 #ffffffff #00000000
-MENU_COLOR_NORMAL 1;37;40 #ffffffff #00000000
-MENU_COLOR_HIGHLIGHT 1;32;40 #ffffffff #00000000
-MENU_COLOR_BORDER 30;40 #ffffffff #00000000
-MENU_COLOR_TIMEOUT 1;33;40 #ffffffff #00000000
-MENU_COLOR_CMDLINE 1;37;40 #ffffffff #00000000
-LIMINEOF
-
-# Also update syslinux if present (for BIOS boot)
+# Also update syslinux for BIOS boot
 if [[ -f "$PROFILE/syslinux/syslinux.cfg" ]]; then
     sed -i 's|Arch Linux|SAMos|g' "$PROFILE/syslinux/syslinux.cfg"
     sed -i "s|UI menu.c32|UI menu.c32\nMENU BACKGROUND /boot/boot-splash.png\nMENU TITLE SAMos Live Installer v$ISO_VERSION|" "$PROFILE/syslinux/syslinux.cfg"
 fi
+
+# Copy splash to airootfs for syslinux
+cp "$REPO_DIR/assets/boot-splash.png" "$PROFILE/airootfs/boot/boot-splash.png"
 
 # --- Minimal package list: networking + installer tools only -----------------
 : > "$PROFILE/packages.x86_64"
